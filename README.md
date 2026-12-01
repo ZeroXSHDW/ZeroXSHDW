@@ -46,9 +46,9 @@ SECURE
 
 - **[ZeroXSHDW](https://github.com/ZeroXSHDW/ZeroXSHDW)** — My GitHub profile · ⭐ 0
 - **[zerodevllc-software-store](https://github.com/ZeroXSHDW/zerodevllc-software-store)** — ZeroDev LLC software storefront — showcases Mac Gaming Helper and other GitHub software repos, with Stripe checkout · ⭐ 0
-- **[freetube-install](https://github.com/ZeroXSHDW/freetube-install)** — Featured public work · ⭐ 0
+- **[freetube-install](https://github.com/ZeroXSHDW?tab=repositories#freetube-install)** — Featured public work · ⭐ 0
 - **[sovereign-code](https://github.com/ZeroXSHDW/sovereign-code)** — Terminal-first, local-first AI coding console for Apple Silicon. No cloud, no telemetry. · ⭐ 0
-- **[MacGamingHelper](https://github.com/ZeroXSHDW/MacGamingHelper)** — Native SwiftUI macOS gaming helper for PlayStation DualSense / DualShock 4 — controller desk, Pad Check, mapping, performance overlay, launchers. · ⭐ 0
+- **[MacGamingHelper](https://github.com/ZeroXSHDW?tab=repositories#maccodinghelper)** — Native SwiftUI macOS gaming helper for PlayStation DualSense / DualShock 4 — controller desk, Pad Check, mapping, performance overlay, launchers. · ⭐ 0
 - **[quantum-terminal-live](https://github.com/ZeroXSHDW/quantum-terminal-live)** — 8K blue-violet cyberdeck live wallpaper and matching macOS screen saver. · ⭐ 0
 
 ## Platform toolkit
