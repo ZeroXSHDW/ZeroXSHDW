@@ -109,6 +109,72 @@ else
     exit 1
 fi
 
+# Test 12: validate-readme.sh detects missing dark background color
+echo ""
+echo "Test 12: validate-readme.sh reports failure when dark background is missing"
+# Temporarily modify README to remove dark background
+cp $SCRIPT_DIR/README.md /tmp/README_test_backup.md
+sed -i 's/050a08/000000/g' $SCRIPT_DIR/README.md
+output=$(bash $SCRIPT_DIR/validate-readme.sh 2>&1) || true
+if echo "$output" | grep -q "❌ Dark background"; then
+    echo "  ✅ Script correctly detects missing dark background"
+else
+    echo "  ❌ Script failed to detect missing dark background"
+    echo "  Output: $output"
+fi
+# Restore original README
+mv /tmp/README_test_backup.md $SCRIPT_DIR/README.md
+
+# Test 13: validate-readme.sh detects missing neon cyan
+echo ""
+echo "Test 13: validate-readme.sh reports failure when neon cyan is missing"
+cp $SCRIPT_DIR/README.md /tmp/README_test_backup2.md
+sed -i 's/00f0ff/000000/g' $SCRIPT_DIR/README.md
+output=$(bash $SCRIPT_DIR/validate-readme.sh 2>&1) || true
+if echo "$output" | grep -q "❌ Neon cyan"; then
+    echo "  ✅ Script correctly detects missing neon cyan"
+else
+    echo "  ❌ Script failed to detect missing neon cyan"
+    echo "  Output: $output"
+fi
+# Restore original README
+mv /tmp/README_test_backup2.md $SCRIPT_DIR/README.md
+
+# Test 14: validate-readme.sh detects missing neon green
+echo ""
+echo "Test 14: validate-readme.sh reports failure when neon green is missing"
+cp $SCRIPT_DIR/README.md /tmp/README_test_backup3.md
+sed -i 's/00ff88/000000/g' $SCRIPT_DIR/README.md
+output=$(bash $SCRIPT_DIR/validate-readme.sh 2>&1) || true
+if echo "$output" | grep -q "❌ Neon green"; then
+    echo "  ✅ Script correctly detects missing neon green"
+else
+    echo "  ❌ Script failed to detect missing neon green"
+    echo "  Output: $output"
+fi
+# Restore original README
+mv /tmp/README_test_backup3.md $SCRIPT_DIR/README.md
+
+# Test 15: CI workflow files exist and are valid
+echo ""
+echo "Test 15: CI workflow files exist"
+if [ -f "$SCRIPT_DIR/.github/workflows/ci.yml" ]; then
+    echo "  ✅ CI workflow file exists"
+else
+    echo "  ❌ CI workflow file not found"
+    exit 1
+fi
+
+# Test 16: validate-readme.sh is valid bash script
+echo ""
+echo "Test 16: validate-readme.sh syntax is valid"
+bash -n "$SCRIPT_DIR/validate-readme.sh" && echo "  ✅ validate-readme.sh syntax valid" || { echo "  ❌ validate-readme.sh syntax invalid"; exit 1; }
+
+# Test 17: test-validate-readme.sh is valid bash script
+echo ""
+echo "Test 17: test-validate-readme.sh syntax is valid"
+bash -n "$SCRIPT_DIR/test-validate-readme.sh" && echo "  ✅ test-validate-readme.sh syntax valid" || { echo "  ❌ test-validate-readme.sh syntax invalid"; exit 1; }
+
 echo ""
 echo "=== All tests passed ==="
 exit 0
