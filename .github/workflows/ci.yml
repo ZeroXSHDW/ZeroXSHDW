@@ -5,15 +5,69 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Check README present
-        run: test -f README.md && echo "README present" || exit 1
+        run: test -f README.md && echo "README present" || (echo "❌ README.md not found" && exit 1)
+
       - name: Validate markdown links
         run: |
-          # Basic link check - verify README has valid markdown syntax
-          npx markdown-link-check README.md
+          echo "Checking markdown links..."
+          if npx markdown-link-check README.md; then
+            echo "✅ All markdown links are valid"
+          else
+            echo "❌ Some markdown links are broken"
+            exit 1
+          fi
+
       - name: Check cyber-deck theme compliance
         run: |
-          # Verify dark background and neon accents are present
-          grep -q "050a08" README.md && echo "Dark theme: OK" || exit 1
-          grep -q "00f0ff" README.md && echo "Neon cyan: OK" || exit 1
-          grep -q "00ff88" README.md && echo "Neon green: OK" || exit 1
+          echo "Checking cyber-deck theme compliance..."
+          ERRORS=0
+
+          if grep -q "050a08" README.md; then
+            echo "  ✅ Dark background (#050a08) found"
+          else
+            echo "  ❌ Dark background (#050a08) not found"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          if grep -q "00f0ff" README.md; then
+            echo "  ✅ Neon cyan (#00f0ff) found"
+          else
+            echo "  ❌ Neon cyan (#00f0ff) not found"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          if grep -q "00ff88" README.md; then
+            echo "  ✅ Neon green (#00ff88) found"
+          else
+            echo "  ❌ Neon green (#00ff88) not found"
+            ERRORS=$((ERRORS + 1))
+          fi
+
+          if [ $ERRORS -gt 0 ]; then
+            echo "❌ Theme compliance check failed with $ERRORS error(s)"
+            exit 1
+          fi
+
+          echo "✅ Theme compliance check passed"
+
+      - name: Run validation script
+        run: |
+          echo "Running full validation..."
+          if bash validate-readme.sh; then
+            echo "✅ Full validation passed"
+          else
+            echo "❌ Full validation failed"
+            exit 1
+          fi
+
+      - name: Run test suite
+        run: |
+          echo "Running test suite..."
+          if bash test-validate-readme.sh; then
+            echo "✅ All tests passed"
+          else
+            echo "❌ Tests failed"
+            exit 1
+          fi

@@ -94,12 +94,21 @@ else
     check 1 "'NO TELEMETRY' principle not found"
 fi
 
-# Check markdown link integrity
+# Check for broken links
 echo ""
 echo "Link checks:"
 
-BROKEN_LINKS=$(npx markdown-link-check "$README_PATH" 2>&1 | grep -c "✖" || true)
-check "$([ "$BROKEN_LINKS" -eq 0 ] && echo 0 || echo 1)" "All links are valid ($BROKEN_LINKS broken link(s) found)"
+# Run markdown-link-check and count broken links
+if ! command -v npx &> /dev/null; then
+    echo "  ⚠️  npx not found, skipping link validation"
+else
+    BROKEN_LINKS=$(npx markdown-link-check "$README_PATH" 2>&1 | grep -c "✖" || true)
+    check "$([ "$BROKEN_LINKS" -eq 0 ] && echo 0 || echo 1)" "All links are valid ($BROKEN_LINKS broken link(s) found)"
+    
+    if [ "$BROKEN_LINKS" -gt 0 ]; then
+        ALL_PASS=false
+    fi
+fi
 
 # Final result
 echo ""
