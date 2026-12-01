@@ -1,68 +1,25 @@
 name: CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+
+# Cancel superseded runs on the same branch or PR
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check README present
-        run: test -f README.md && echo "README present" || (echo "❌ README.md not found" && exit 1)
-
-      - name: Validate markdown links
+      # validate-readme.sh checks README presence, cyber-deck theme colors,
+      # required principles, and markdown link integrity in one pass.
+      - name: Validate README
         run: |
-          echo "Checking markdown links..."
-          if ! command -v npx &> /dev/null; then
-            echo "⚠️  npx not found, skipping link validation"
-          else
-            if npx markdown-link-check README.md; then
-              echo "✅ All markdown links are valid"
-            else
-              echo "❌ Some markdown links are broken"
-              exit 1
-            fi
-          fi
-
-      - name: Check cyber-deck theme compliance
-        run: |
-          echo "Checking cyber-deck theme compliance..."
-          ERRORS=0
-
-          if grep -q "050a08" README.md; then
-            echo "  ✅ Dark background (#050a08) found"
-          else
-            echo "  ❌ Dark background (#050a08) not found"
-            ERRORS=$((ERRORS + 1))
-          fi
-
-          if grep -q "00f0ff" README.md; then
-            echo "  ✅ Neon cyan (#00f0ff) found"
-          else
-            echo "  ❌ Neon cyan (#00f0ff) not found"
-            ERRORS=$((ERRORS + 1))
-          fi
-
-          if grep -q "00ff88" README.md; then
-            echo "  ✅ Neon green (#00ff88) found"
-          else
-            echo "  ❌ Neon green (#00ff88) not found"
-            ERRORS=$((ERRORS + 1))
-          fi
-
-          if [ $ERRORS -gt 0 ]; then
-            echo "❌ Theme compliance check failed with $ERRORS error(s)"
-            exit 1
-          fi
-
-          echo "✅ Theme compliance check passed"
-
-      - name: Run validation script
-        run: |
-          echo "Running full validation..."
           if bash validate-readme.sh; then
-            echo "✅ Full validation passed"
+            echo "✅ README validation passed"
           else
-            echo "❌ Full validation failed"
+            echo "❌ README validation failed"
             exit 1
           fi
 
@@ -80,4 +37,4 @@ jobs:
         if: always()
         run: |
           echo "=== CI Summary ==="
-          echo "All validation checks completed."
+          echo "README validation and test suite completed."

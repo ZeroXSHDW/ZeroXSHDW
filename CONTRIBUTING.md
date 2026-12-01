@@ -16,7 +16,7 @@ Thanks for contributing to ZeroDevLLC.
 
 ## Local development
 - Run `./validate-readme.sh` to verify cyber-deck theme compliance
-- The GitHub Actions CI checks markdown links, theme colors, and README presence
+- The GitHub Actions CI runs `validate-readme.sh` (README presence, theme colors, required principles, and markdown links) plus the test suite
 - Ensure `.gitignore` follows the local-first pattern (ignores `.env` except `.env.example`)
 
 ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry

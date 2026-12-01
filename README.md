@@ -73,4 +73,4 @@ SECURE
 
 <p align="center"><sub><code>ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry</code></sub></p>
 
-<p align="center">
+<p align="center"></p>
