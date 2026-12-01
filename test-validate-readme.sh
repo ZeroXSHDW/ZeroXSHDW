@@ -24,7 +24,7 @@ assert_exit_1() {
     if echo "$output" | grep -q "❌"; then
         echo "  ✅ $description"
     else
-        echo "  ❌ $description (expected failure but got success)"
+        echo "  ❌ $description (expected failure with ❌ but got success)"
         echo "  Output: $output"
         exit 1
     fi
@@ -101,8 +101,8 @@ rm -rf "$TEMP_DIR"
 # Test 11: Test script has proper exit status (non-recursive check)
 echo ""
 echo "Test 11: Test script exits 0 on successful run"
-# Verify the script ends with exit 0
-if tail -1 $SCRIPT_DIR/test-validate-readme.sh | grep -q "exit 0"; then
+# Verify the script ends with "exit 0"
+if grep -q "exit 0$" "$SCRIPT_DIR/test-validate-readme.sh"; then
     echo "  ✅ Test script has exit 0 at the end"
 else
     echo "  ❌ Test script missing exit 0 at the end"

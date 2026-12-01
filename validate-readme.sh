@@ -102,11 +102,15 @@ echo "Link checks:"
 if ! command -v npx &> /dev/null; then
     echo "  ⚠️  npx not found, skipping link validation"
 else
-    BROKEN_LINKS=$(npx markdown-link-check "$README_PATH" 2>&1 | grep -c "✖" || true)
-    check "$([ "$BROKEN_LINKS" -eq 0 ] && echo 0 || echo 1)" "All links are valid ($BROKEN_LINKS broken link(s) found)"
+    LINK_OUTPUT=$(npx markdown-link-check "$README_PATH" 2>&1)
+    LINK_EXIT_CODE=$?
+    BROKEN_LINKS=$(echo "$LINK_OUTPUT" | grep -c "✖" || true)
     
-    if [ "$BROKEN_LINKS" -gt 0 ]; then
+    if [ $LINK_EXIT_CODE -ne 0 ]; then
+        check 1 "Link validation failed (exit code: $LINK_EXIT_CODE, $BROKEN_LINKS broken link(s) found)"
         ALL_PASS=false
+    else
+        check 0 "All links are valid ($BROKEN_LINKS broken link(s) found)"
     fi
 fi
 
