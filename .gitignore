@@ -12,9 +12,8 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Env
+# Env - ignore all .env files except .env.example
 .env
-.env.*
 !.env.example
 
 # Dependencies

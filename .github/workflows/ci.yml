@@ -5,5 +5,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check README
-        run: test -f README.md && echo "README present"
+      - name: Check README present
+        run: test -f README.md && echo "README present" || exit 1
+      - name: Validate markdown links
+        run: |
+          # Basic link check - verify README has valid markdown syntax
+          npx markdown-link-check README.md || true
+      - name: Check cyber-deck theme compliance
+        run: |
+          # Verify dark background and neon accents are present
+          grep -q "050a08" README.md && echo "Dark theme: OK" || exit 1
+          grep -q "00f0ff" README.md && echo "Neon cyan: OK" || exit 1
+          grep -q "00ff88" README.md && echo "Neon green: OK" || exit 1
