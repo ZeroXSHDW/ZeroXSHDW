@@ -63,7 +63,7 @@ echo ""
 echo "Content checks:"
 
 # CYBER-DECK tagline
-if grep -q "CYBER-DECK" "$README_PATH" 2>/dev/null; then
+if grep -q "CYBER-DECK ·" "$README_PATH" 2>/dev/null; then
     check 0 "'CYBER-DECK' tagline found"
 else
     ALL_PASS=false
@@ -71,7 +71,7 @@ else
 fi
 
 # LOCAL-FIRST principle
-if grep -q "LOCAL-FIRST" "$README_PATH" 2>/dev/null; then
+if grep -q "LOCAL-FIRST ·" "$README_PATH" 2>/dev/null; then
     check 0 "'LOCAL-FIRST' principle found"
 else
     ALL_PASS=false
@@ -79,7 +79,7 @@ else
 fi
 
 # NO CLOUD principle
-if grep -q "NO CLOUD" "$README_PATH" 2>/dev/null; then
+if grep -q "NO CLOUD ·" "$README_PATH" 2>/dev/null; then
     check 0 "'NO CLOUD' principle found"
 else
     ALL_PASS=false

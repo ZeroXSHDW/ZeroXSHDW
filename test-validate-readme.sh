@@ -155,9 +155,9 @@ fi
 # Restore original README
 mv /tmp/README_test_backup3.md $SCRIPT_DIR/README.md
 
-# Test 15: CI workflow files exist and are valid
+# Test 15: CI workflow files exist and are valid YAML
 echo ""
-echo "Test 15: CI workflow files exist"
+echo "Test 15: CI workflow files exist and are valid YAML"
 if [ -f "$SCRIPT_DIR/.github/workflows/ci.yml" ]; then
     echo "  ✅ CI workflow file exists"
 else
@@ -165,15 +165,76 @@ else
     exit 1
 fi
 
+# Validate CI workflow YAML syntax
+echo ""
+echo "Test 15b: CI workflow YAML syntax valid"
+if python3 -c "import yaml; yaml.safe_load(open('$SCRIPT_DIR/.github/workflows/ci.yml'))" 2>/dev/null; then
+    echo "  ✅ CI workflow YAML is valid"
+else
+    echo "  ❌ CI workflow YAML is invalid"
+    exit 1
+fi
+
 # Test 16: validate-readme.sh is valid bash script
 echo ""
 echo "Test 16: validate-readme.sh syntax is valid"
-bash -n "$SCRIPT_DIR/validate-readme.sh" && echo "  ✅ validate-readme.sh syntax valid" || { echo "  ❌ validate-readme.sh syntax invalid"; exit 1; }
+if bash -n "$SCRIPT_DIR/validate-readme.sh" 2>/dev/null; then
+    echo "  ✅ validate-readme.sh syntax valid"
+else
+    echo "  ❌ validate-readme.sh syntax invalid"
+    exit 1
+fi
 
 # Test 17: test-validate-readme.sh is valid bash script
 echo ""
 echo "Test 17: test-validate-readme.sh syntax is valid"
-bash -n "$SCRIPT_DIR/test-validate-readme.sh" && echo "  ✅ test-validate-readme.sh syntax valid" || { echo "  ❌ test-validate-readme.sh syntax invalid"; exit 1; }
+if bash -n "$SCRIPT_DIR/test-validate-readme.sh" 2>/dev/null; then
+    echo "  ✅ test-validate-readme.sh syntax valid"
+else
+    echo "  ❌ test-validate-readme.sh syntax invalid"
+    exit 1
+fi
+
+# Test 18: Comprehensive validation - all checks should pass (run after tests 19-20 restore README)
+echo ""
+echo "Test 18: Comprehensive validation all checks pass"
+cd "$SCRIPT_DIR" || exit 1
+if bash "$SCRIPT_DIR/validate-readme.sh" > /dev/null 2>&1; then
+    echo "  ✅ All validation checks pass"
+else
+    echo "  ❌ Validation checks failed"
+    exit 1
+fi
+
+# Test 19: Validation script correctly reports missing CYBER-DECK tagline
+echo ""
+echo "Test 19: Validation reports missing CYBER-DECK tagline"
+cp "$SCRIPT_DIR/README.md" /tmp/README_cyberdeck_backup.md
+sed -i 's/CYBER-DECK/CYBER-DECK-REMOVED/g' "$SCRIPT_DIR/README.md"
+output=$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1) || true
+if echo "$output" | grep -q "❌ 'CYBER-DECK' tagline not found"; then
+    echo "  ✅ Script correctly detects missing CYBER-DECK tagline"
+else
+    echo "  ❌ Script failed to detect missing CYBER-DECK tagline"
+    echo "  Output: $output"
+fi
+# Restore original README
+mv /tmp/README_cyberdeck_backup.md "$SCRIPT_DIR/README.md"
+
+# Test 20: Validation script correctly reports missing LOCAL-FIRST principle
+echo ""
+echo "Test 20: Validation reports missing LOCAL-FIRST principle"
+cp "$SCRIPT_DIR/README.md" /tmp/README_localfirst_backup.md
+sed -i 's/LOCAL-FIRST/LOCAL-FIRST-REMOVED/g' "$SCRIPT_DIR/README.md"
+output=$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1) || true
+if echo "$output" | grep -q "❌ 'LOCAL-FIRST' principle not found"; then
+    echo "  ✅ Script correctly detects missing LOCAL-FIRST principle"
+else
+    echo "  ❌ Script failed to detect missing LOCAL-FIRST principle"
+    echo "  Output: $output"
+fi
+# Restore original README
+mv /tmp/README_localfirst_backup.md "$SCRIPT_DIR/README.md"
 
 echo ""
 echo "=== All tests passed ==="
