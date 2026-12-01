@@ -70,10 +70,10 @@ echo ""
 echo "Test 8: README contains NO TELEMETRY principle"
 assert_exit_0 "NO TELEMETRY principle found" "grep -q 'NO TELEMETRY' /home/user/repos/ZeroXSHDW/README.md"
 
-# Test 9: markdown-link-check finds no broken links (with fixed links)
+# Test 9: markdown-link-check finds no broken links
 echo ""
 echo "Test 9: markdown-link-check reports no broken links"
-assert_exit_0 "No broken links" "npx markdown-link-check /home/user/repos/ZeroXSHDW/README.md 2>&1 | grep -q '✖' && exit 1 || true"
+assert_exit_0 "No broken links" "npx markdown-link-check README.md > /dev/null 2>&1"
 
 echo ""
 echo "=== All tests passed ==="

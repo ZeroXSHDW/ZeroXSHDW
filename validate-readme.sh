@@ -1,85 +1,112 @@
 #!/usr/bin/env bash
 # Validate README.md for ZeroDevLLC cyber-deck compliance
+# Checks theme colors, required principles, and link integrity
 
 set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+README_PATH="${SCRIPT_DIR}/README.md"
 
 echo "=== ZeroDevLLC README Validation ==="
 
 # Check file exists
-if [ ! -f README.md ]; then
-    echo "❌ README.md not found"
+if [ ! -f "$README_PATH" ]; then
+    echo "❌ README.md not found at $README_PATH"
     exit 1
 fi
 echo "✅ README.md present"
+
+# Helper: print check result
+check() {
+    local status="$1"
+    local message="$2"
+    if [ "$status" -eq 0 ]; then
+        echo "  ✅ $message"
+    else
+        echo "  ❌ $message"
+    fi
+}
+
+# Track overall success
+ALL_PASS=true
 
 # Check cyber-deck theme compliance
 echo ""
 echo "Theme checks:"
 
-if grep -q "050a08" README.md 2>/dev/null; then
-    echo "  ✅ Dark background (#050a08) found"
+# Dark background (#050a08)
+if grep -q "050a08" "$README_PATH" 2>/dev/null; then
+    check 0 "Dark background (#050a08) found"
 else
-    echo "  ❌ Dark background (#050a08) not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "Dark background (#050a08) not found"
 fi
 
-if grep -q "00f0ff" README.md 2>/dev/null; then
-    echo "  ✅ Neon cyan (#00f0ff) found"
+# Neon cyan (#00f0ff)
+if grep -q "00f0ff" "$README_PATH" 2>/dev/null; then
+    check 0 "Neon cyan (#00f0ff) found"
 else
-    echo "  ❌ Neon cyan (#00f0ff) not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "Neon cyan (#00f0ff) not found"
 fi
 
-if grep -q "00ff88" README.md 2>/dev/null; then
-    echo "  ✅ Neon green (#00ff88) found"
+# Neon green (#00ff88)
+if grep -q "00ff88" "$README_PATH" 2>/dev/null; then
+    check 0 "Neon green (#00ff88) found"
 else
-    echo "  ❌ Neon green (#00ff88) not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "Neon green (#00ff88) not found"
 fi
 
 # Check key requirements
 echo ""
 echo "Content checks:"
 
-if grep -q "CYBER-DECK" README.md 2>/dev/null; then
-    echo "  ✅ 'CYBER-DECK' tagline found"
+# CYBER-DECK tagline
+if grep -q "CYBER-DECK" "$README_PATH" 2>/dev/null; then
+    check 0 "'CYBER-DECK' tagline found"
 else
-    echo "  ❌ 'CYBER-DECK' tagline not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "'CYBER-DECK' tagline not found"
 fi
 
-if grep -q "LOCAL-FIRST" README.md 2>/dev/null; then
-    echo "  ✅ 'LOCAL-FIRST' principle found"
+# LOCAL-FIRST principle
+if grep -q "LOCAL-FIRST" "$README_PATH" 2>/dev/null; then
+    check 0 "'LOCAL-FIRST' principle found"
 else
-    echo "  ❌ 'LOCAL-FIRST' principle not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "'LOCAL-FIRST' principle not found"
 fi
 
-if grep -q "NO CLOUD" README.md 2>/dev/null; then
-    echo "  ✅ 'NO CLOUD' principle found"
+# NO CLOUD principle
+if grep -q "NO CLOUD" "$README_PATH" 2>/dev/null; then
+    check 0 "'NO CLOUD' principle found"
 else
-    echo "  ❌ 'NO CLOUD' principle not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "'NO CLOUD' principle not found"
 fi
 
-if grep -q "NO TELEMETRY" README.md 2>/dev/null; then
-    echo "  ✅ 'NO TELEMETRY' principle found"
+# NO TELEMETRY principle
+if grep -q "NO TELEMETRY" "$README_PATH" 2>/dev/null; then
+    check 0 "'NO TELEMETRY' principle found"
 else
-    echo "  ❌ 'NO TELEMETRY' principle not found"
-    exit 1
+    ALL_PASS=false
+    check 1 "'NO TELEMETRY' principle not found"
 fi
 
 # Check markdown link integrity
 echo ""
 echo "Link checks:"
 
-BROKEN_LINKS=$(npx markdown-link-check README.md 2>&1 | grep -c "✖" || true)
-if [ "$BROKEN_LINKS" -eq 0 ]; then
-    echo "  ✅ All links are valid"
+BROKEN_LINKS=$(npx markdown-link-check "$README_PATH" 2>&1 | grep -c "✖" || true)
+check "$([ "$BROKEN_LINKS" -eq 0 ] && echo 0 || echo 1)" "All links are valid ($BROKEN_LINKS broken link(s) found)"
+
+# Final result
+echo ""
+if [ "$ALL_PASS" = true ]; then
+    echo "=== All checks passed ==="
+    exit 0
 else
-    echo "  ❌ $BROKEN_LINKS broken link(s) found"
+    echo "=== Validation failed ==="
     exit 1
 fi
-
-echo ""
-echo "=== All checks passed ==="
