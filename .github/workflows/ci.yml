@@ -10,7 +10,7 @@ jobs:
       - name: Validate markdown links
         run: |
           # Basic link check - verify README has valid markdown syntax
-          npx markdown-link-check README.md || true
+          npx markdown-link-check README.md
       - name: Check cyber-deck theme compliance
         run: |
           # Verify dark background and neon accents are present

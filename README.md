@@ -8,8 +8,8 @@
 
 
 <p align="center">
-  <img src="https://github-readme-stats.vercel.app/api?username=ZeroXSHDW&show_icons=true&theme=chartreuse-dark&bg_color=050a08&title_color=00ff88&text_color=a6b8ad&icon_color=00f0ff&border_color=00ff88&hide_border=false" alt="GitHub stats" />
-  <img src="https://github-readme-streak-stats.herokuapp.com/?user=ZeroXSHDW&theme=dark&background=050a08&ring=00ff88&fire=00f0ff&currStreakLabel=00ff88&sideLabels=a6b8ad&dates=8fa395&border=00ff88" alt="GitHub streak" />
+  <img src="https://img.shields.io/badge/stats-00ff88?style=for-the-badge&labelColor=050a08&theme=chartreuse-dark" alt="GitHub stats" />
+  <img src="https://img.shields.io/badge/streak-00ff88?style=for-the-badge&labelColor=050a08&theme=dark" alt="GitHub streak" />
 </p>
 ## Delivery pipeline
 
@@ -74,5 +74,3 @@ SECURE
 <p align="center"><sub><code>ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry</code></sub></p>
 
 <p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=ZeroXSHDW&bg_color=050a08&color=00ff88&line=00f0ff&point=a78bfa&area=true&area_color=00ff88&hide_border=false&border_color=00ff88" alt="Activity graph" />
-</p>

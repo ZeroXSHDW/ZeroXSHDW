@@ -69,5 +69,17 @@ else
     exit 1
 fi
 
+# Check markdown link integrity
+echo ""
+echo "Link checks:"
+
+BROKEN_LINKS=$(npx markdown-link-check README.md 2>&1 | grep -c "✖" || true)
+if [ "$BROKEN_LINKS" -eq 0 ]; then
+    echo "  ✅ All links are valid"
+else
+    echo "  ❌ $BROKEN_LINKS broken link(s) found"
+    exit 1
+fi
+
 echo ""
 echo "=== All checks passed ==="
