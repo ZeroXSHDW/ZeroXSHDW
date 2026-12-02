@@ -249,7 +249,7 @@ assert_output_contains "Script correctly detects missing NO CLOUD principle" "$o
 # Test 22: Validation script correctly reports missing NO TELEMETRY principle
 echo ""
 echo "Test 22: Validation reports missing NO TELEMETRY principle"
-output=$(run_validation_with_readme 's/NO TELEMETRY/REMOVED/g' 2>&1) || true
+output="$(run_validation_with_readme 's/NO TELEMETRY/REMOVED/g' 2>&1)" || true
 assert_output_contains "Script correctly detects missing NO TELEMETRY principle" "$output" "❌ 'NO TELEMETRY' principle not found"
 
 # Test 23: Broken links are reported (link checker failure is not swallowed)
