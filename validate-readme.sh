@@ -27,19 +27,19 @@ if [ ! -f "$README_PATH" ]; then
     echo "❌ README.md not found at $README_PATH"
     exit 1
 fi
-echo "✅ README.md present"
+echo -e "${GREEN}✅${RESET} README.md present"
 
 # Track overall success
 ALL_PASS=true
 
-# Helper: print check result
+# Helper: print a colored check result
 check() {
     local status="$1"
     local message="$2"
     if [ "$status" -eq 0 ]; then
-        echo "  ✅ $message"
+        echo -e "  ${GREEN}✅${RESET} $message"
     else
-        echo "  ❌ $message"
+        echo -e "  ${RED}❌${RESET} $message"
     fi
 }
 

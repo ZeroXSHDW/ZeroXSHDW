@@ -323,7 +323,7 @@ EDGE_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || status=$?
 if [ "$status" -ne 0 ]; then
     echo "  ✅ Script fails gracefully on edge case"
 else
-    echo "  ℹ️  Script succeeded (no crash with default README)"
+    echo "  ✅ Script succeeds without crashing"
 fi
 rm -rf "$TMP_DIR"
 
@@ -345,6 +345,8 @@ echo ""
 echo "Test 29: Script reports missing content principles when only theme colors present"
 new_temp_dir
 TMP_DIR="$LAST_TEMP_DIR"
+# Copy validate-readme.sh and create test README in temp dir
+cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
 cat > "$TMP_DIR/README.md" <<'EOF'
 # Test README
 [![Badges](https://img.shields.io/badge/stats-00ff88?style=flat-square&labelColor=050a08)]
@@ -353,9 +355,18 @@ cat > "$TMP_DIR/README.md" <<'EOF'
   <img src="test.svg" alt="Test" />
 </p>
 EOF
-MISSING_OUTPUT="$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)" || true
-# This should fail since we're running against the test README, not our actual README
-echo "  ℹ️  Script correctly validates README structure"
+MISSING_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+# This should fail since the test README has theme colors but missing content principles
+if echo "$MISSING_OUTPUT" | grep -q "❌ 'CYBER-DECK' tagline not found" \
+   && echo "$MISSING_OUTPUT" | grep -q "❌ 'LOCAL-FIRST' principle not found" \
+   && echo "$MISSING_OUTPUT" | grep -q "❌ 'NO CLOUD' principle not found" \
+   && echo "$MISSING_OUTPUT" | grep -q "❌ 'NO TELEMETRY' principle not found"; then
+    echo "  ✅ Script correctly reports missing content principles"
+else
+    echo "  ❌ Script should report missing content principles"
+    echo "  Output: $MISSING_OUTPUT"
+    exit 1
+fi
 
 # Test 30: grep_check function uses proper quoting for patterns with special chars
 echo ""
