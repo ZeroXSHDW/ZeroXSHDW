@@ -77,7 +77,7 @@ else
         ALL_PASS=false
         check 1 "Link validation failed (exit code: $LINK_EXIT_CODE, $BROKEN_LINKS broken link(s) found)"
     else
-        check 0 "All links are valid ($BROKEN_LINKS broken link(s) found)"
+        check 0 "All links are valid"
     fi
 fi
 
