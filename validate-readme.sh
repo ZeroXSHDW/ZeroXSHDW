@@ -79,41 +79,50 @@ grep_check "'NO TELEMETRY' principle" "NO TELEMETRY"
 echo ""
 echo "Link checks:"
 
-if ! command -v npx &> /dev/null; then
-    echo "  ⚠️  npx not found, skipping link validation"
-else
+# Validate markdown links using markdown-link-check via npx
+validate_links() {
+    if ! command -v npx &> /dev/null; then
+        echo "  ⚠️  npx not found, skipping link validation"
+        return 0
+    fi
+
     # markdown-link-check exits non-zero when links are broken; capture the
     # output and exit status without letting `set -e` abort the script first.
-    if LINK_OUTPUT="$(npx markdown-link-check "$README_PATH" 2>&1)"; then
-        LINK_EXIT_CODE=0
+    local link_output link_exit_code broken_links
+    if link_output="$(npx markdown-link-check "$README_PATH" 2>&1)"; then
+        link_exit_code=0
     else
-        LINK_EXIT_CODE=$?
+        link_exit_code=$?
     fi
+
     # Count broken links by matching ✖ followed by a URL (handles both
     # real markdown-link-check format [✖] URL and stub format ✖ URL)
     # || true prevents set -e from killing the script when grep -c finds 0 matches
-    BROKEN_LINKS="$(printf '%s\n' "$LINK_OUTPUT" | grep -cE '✖.*https?://' || true)"
+    broken_links="$(printf '%s\n' "$link_output" | grep -cE '✖.*https?://' || true)"
 
     # If exit code is non-zero there are broken links; if exit code is 0
-    # but grep found ✖ markers (grep -c returns 1 with exit code when no match),
-    # BROKEN_LINKS will still reflect the count correctly due to || true above.
-    if [ "$LINK_EXIT_CODE" -ne 0 ] || [ "$BROKEN_LINKS" -gt 0 ]; then
-        ALL_PASS=false
+    # but grep found ✖ markers, BROKEN_LINKS will still reflect the count correctly
+    if [ "$link_exit_code" -ne 0 ] || [ "$broken_links" -gt 0 ]; then
         # Show the broken links for debugging (useful when running manually)
-        if [ "$BROKEN_LINKS" -gt 0 ]; then
-            BROKEN_LIST="$(printf '%s\n' "$LINK_OUTPUT" | grep -E '✖.*https?://' || true)"
-            if [ -n "$BROKEN_LIST" ]; then
+        if [ "$broken_links" -gt 0 ]; then
+            local broken_list
+            broken_list="$(printf '%s\n' "$link_output" | grep -E '✖.*https?://' || true)"
+            if [ -n "$broken_list" ]; then
                 echo "  Broken links found:"
-                echo "$BROKEN_LIST" | while IFS= read -r line; do
+                printf '%s\n' "$broken_list" | while IFS= read -r line; do
                     echo "    $line"
                 done
             fi
         fi
-        check 1 "Link validation failed (exit code: $LINK_EXIT_CODE, $BROKEN_LINKS broken link(s) found)"
+        check 1 "Link validation failed (exit code: $link_exit_code, $broken_links broken link(s) found)"
+        return 1
     else
         check 0 "All links are valid"
+        return 0
     fi
-fi
+}
+
+validate_links
 
 # Final result
 echo ""
