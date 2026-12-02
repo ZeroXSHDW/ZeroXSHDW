@@ -52,7 +52,8 @@ check() {
 grep_check() {
     local message="$1"
     local pattern="$2"
-    if grep -q -- "$pattern" "$README_PATH"; then
+    # Use -F for fixed-string matching (avoids regex metacharacter gotchas)
+    if grep -qF -- "$pattern" "$README_PATH"; then
         check 0 "$message found"
     else
         check 1 "$message not found"
