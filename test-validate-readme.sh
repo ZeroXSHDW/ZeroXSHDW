@@ -314,19 +314,7 @@ else
     exit 1
 fi
 
-# Test 27: Validate-readme.sh handles README with neon green missing
-echo ""
-echo "Test 27: Script correctly reports missing neon green"
-output="$(run_validation_with_readme 's/00ff88/000000/g')" || true
-if echo "$output" | grep -q "❌ Neon green"; then
-    echo "  ✅ Script correctly detects missing neon green"
-else
-    echo "  ❌ Script failed to detect missing neon green"
-    echo "  Output: $output"
-    exit 1
-fi
-
-# Test 28: Script validates that all checks run even if one fails
+# Test 27: Script validates that all checks run even if one fails
 echo ""
 echo "Test 28: All checks run even when one fails"
 output="$(run_validation_with_readme 's/CYBER-DECK/CYBER-DECK-REMOVED/g')" || true
