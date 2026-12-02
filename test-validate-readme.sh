@@ -287,12 +287,14 @@ echo "Test 24: Validation fails when required principles are missing"
 assert_exit_1 "Validation reports ❌ and fails on a stripped README" \
     "run_validation_with_readme 's/CYBER-DECK · LOCAL-FIRST · NO CLOUD · NO TELEMETRY/PRINCIPLES-REMOVED/'"
 
-# Test 25: Script correctly handles missing dark background AND neon cyan simultaneously
+# Test 25: Validate-readme.sh detects multiple missing theme colors
 echo ""
 echo "Test 25: Missing multiple theme colors at once"
 output="$(run_validation_with_readme 's/050a08/000000/g; s/00f0ff/000000/g')" || true
-if echo "$output" | grep -q "❌ Dark background" && echo "$output" | grep -q "❌ Neon cyan"; then
-    echo "  ✅ Script detects multiple missing colors"
+if echo "$output" | grep -q "❌ Dark background" \
+   && echo "$output" | grep -q "❌ Neon cyan" \
+   && echo "$output" | grep -q "=== Validation failed ==="; then
+    echo "  ✅ Script detects multiple missing colors and fails validation"
 else
     echo "  ❌ Script failed to detect multiple missing colors"
     echo "  Output: $output"
@@ -312,20 +314,17 @@ else
     exit 1
 fi
 
-# Test 27: Validate-readme.sh handles empty/missing pattern gracefully
+# Test 27: Validate-readme.sh handles README with neon green missing
 echo ""
-echo "Test 27: Script handles edge case sed expressions"
-new_temp_dir
-TMP_DIR="$LAST_TEMP_DIR"
-cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
-status=0
-EDGE_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || status=$?
-if [ "$status" -ne 0 ]; then
-    echo "  ✅ Script fails gracefully on edge case"
+echo "Test 27: Script correctly reports missing neon green"
+output="$(run_validation_with_readme 's/00ff88/000000/g')" || true
+if echo "$output" | grep -q "❌ Neon green"; then
+    echo "  ✅ Script correctly detects missing neon green"
 else
-    echo "  ✅ Script succeeds without crashing"
+    echo "  ❌ Script failed to detect missing neon green"
+    echo "  Output: $output"
+    exit 1
 fi
-rm -rf "$TMP_DIR"
 
 # Test 28: Script validates that all checks run even if one fails
 echo ""
@@ -375,6 +374,77 @@ if grep -q "set -euo pipefail" "$SCRIPT_DIR/validate-readme.sh"; then
     echo "  ✅ Script contains strict mode setting"
 else
     echo "  ❌ Script should have strict mode"
+    exit 1
+fi
+
+# Test 31: Script correctly detects missing NO CLOUD principle when pattern is modified
+echo ""
+echo "Test 31: Script detects modified NO CLOUD pattern"
+output="$(run_validation_with_readme 's/NO CLOUD ·/NO CLOUD-REMOVED ·/g')" || true
+if echo "$output" | grep -q "❌ 'NO CLOUD' principle not found"; then
+    echo "  ✅ Script correctly detects modified NO CLOUD pattern"
+else
+    echo "  ❌ Script should detect modified NO CLOUD pattern"
+    echo "  Output: $output"
+    exit 1
+fi
+
+# Test 32: Script correctly detects missing NO TELEMETRY when pattern is modified
+echo ""
+echo "Test 32: Script detects modified NO TELEMETRY pattern"
+output="$(run_validation_with_readme 's/NO TELEMETRY/NO-TELEMETRY-REMOVED/g')" || true
+if echo "$output" | grep -q "❌ 'NO TELEMETRY' principle not found"; then
+    echo "  ✅ Script correctly detects modified NO TELEMETRY pattern"
+else
+    echo "  ❌ Script should detect modified NO TELEMETRY pattern"
+    echo "  Output: $output"
+    exit 1
+fi
+
+# Test 33: Script correctly handles missing ALL theme colors
+echo ""
+echo "Test 33: Missing all theme colors at once"
+output="$(run_validation_with_readme 's/050a08/000000/g; s/00f0ff/000000/g; s/00ff88/000000/g')" || true
+if echo "$output" | grep -q "❌ Dark background" \
+   && echo "$output" | grep -q "❌ Neon cyan" \
+   && echo "$output" | grep -q "❌ Neon green"; then
+    echo "  ✅ Script detects all missing theme colors"
+else
+    echo "  ❌ Script failed to detect all missing theme colors"
+    echo "  Output: $output"
+    exit 1
+fi
+
+# Test 34: Script handles empty README file
+echo ""
+echo "Test 34: Script validates empty README file"
+new_temp_dir
+TMP_DIR="$LAST_TEMP_DIR"
+cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
+cat > "$TMP_DIR/README.md" <<'EOF'
+EOF
+EMPTY_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+if echo "$EMPTY_OUTPUT" | grep -q "❌ 'CYBER-DECK' tagline not found" \
+   && echo "$EMPTY_OUTPUT" | grep -q "❌ 'LOCAL-FIRST' principle not found"; then
+    echo "  ✅ Script correctly reports missing content in empty README"
+else
+    echo "  ❌ Script should report missing content in empty README"
+    echo "  Output: $EMPTY_OUTPUT"
+    exit 1
+fi
+
+# Test 35: Script output format is consistent
+echo ""
+echo "Test 35: Script output format is consistent"
+VALIDATION_OUTPUT=$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)
+if echo "$VALIDATION_OUTPUT" | grep -q "=== ZeroDevLLC README Validation ===" \
+   && echo "$VALIDATION_OUTPUT" | grep -q "Theme checks:" \
+   && echo "$VALIDATION_OUTPUT" | grep -q "Content checks:" \
+   && echo "$VALIDATION_OUTPUT" | grep -q "Link checks:"; then
+    echo "  ✅ Script output format is consistent"
+else
+    echo "  ❌ Script output format is inconsistent"
+    echo "  Output: $VALIDATION_OUTPUT"
     exit 1
 fi
 
