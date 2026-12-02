@@ -15,23 +15,10 @@ jobs:
       # validate-readme.sh checks README presence, cyber-deck theme colors,
       # required principles, and markdown link integrity in one pass.
       - name: Validate README
-        run: |
-          if bash validate-readme.sh; then
-            echo "✅ README validation passed"
-          else
-            echo "❌ README validation failed"
-            exit 1
-          fi
+        run: bash validate-readme.sh
 
       - name: Run test suite
-        run: |
-          echo "Running test suite..."
-          if bash test-validate-readme.sh; then
-            echo "✅ All tests passed"
-          else
-            echo "❌ Tests failed"
-            exit 1
-          fi
+        run: bash test-validate-readme.sh
 
       - name: Summary
         if: always()

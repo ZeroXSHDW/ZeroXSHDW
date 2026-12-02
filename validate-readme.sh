@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
 # Validate README.md for ZeroDevLLC cyber-deck compliance
-# Checks theme colors, required principles, and link integrity
+# Checks theme colors, required principles, and markdown link integrity
+#
+# Usage: ./validate-readme.sh
+# Exit codes: 0 = all checks passed, 1 = one or more checks failed
 
 # Exit on error, undefined variable, or pipe failure
 set -euo pipefail
 
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-README_PATH="${SCRIPT_DIR}/README.md"
+readonly SCRIPT_DIR
+readonly README_PATH="${SCRIPT_DIR}/README.md"
 
-# Colors for terminal output (fallback if not supported)
+# Colors for terminal output (fallback if not supported or NO_COLOR is set)
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-    GREEN='\033[32m'
-    RED='\033[31m'
-    RESET='\033[0m'
+    readonly GREEN=$'\033[32m'
+    readonly RED=$'\033[31m'
+    readonly RESET=$'\033[0m'
 else
-    GREEN=''
-    RED=''
-    RESET=''
+    readonly GREEN=''
+    readonly RED=''
+    readonly RESET=''
 fi
 
 echo "=== ZeroDevLLC README Validation ==="
