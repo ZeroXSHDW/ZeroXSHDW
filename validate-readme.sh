@@ -73,7 +73,10 @@ else
     fi
     BROKEN_LINKS="$(printf '%s\n' "$LINK_OUTPUT" | grep -c "✖" || true)"
 
-    if [ "$LINK_EXIT_CODE" -ne 0 ]; then
+    # If exit code is non-zero there are broken links; if exit code is 0
+    # but grep found ✖ markers (grep -c returns 0 with exit 1 when no match),
+    # BROKEN_LINKS will still reflect the count correctly.
+    if [ "$LINK_EXIT_CODE" -ne 0 ] || [ "$BROKEN_LINKS" -gt 0 ]; then
         ALL_PASS=false
         check 1 "Link validation failed (exit code: $LINK_EXIT_CODE, $BROKEN_LINKS broken link(s) found)"
     else
