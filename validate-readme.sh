@@ -89,7 +89,7 @@ validate_links() {
     # markdown-link-check exits non-zero when links are broken; capture the
     # output and exit status without letting `set -e` abort the script first.
     local link_output link_exit_code broken_links
-    if link_output="$(npx markdown-link-check "$README_PATH" 2>&1)"; then
+    if link_output="$(npx markdown-link-check@3.15.0 "$README_PATH" 2>&1)"; then
         link_exit_code=0
     else
         link_exit_code=$?
@@ -115,13 +115,13 @@ validate_links() {
             fi
         fi
         check 1 "Link validation failed (exit code: $link_exit_code, $broken_links broken link(s) found)"
-        return 1
     else
         check 0 "All links are valid"
-        return 0
     fi
 }
 
+# Run link validation (errors are captured and reported via check() function)
+# Note: validate_links doesn't use 'return' for failures, it sets ALL_PASS=false
 validate_links
 
 # Final result
