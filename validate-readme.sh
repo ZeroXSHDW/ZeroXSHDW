@@ -39,6 +39,7 @@ check() {
     if [ "$status" -eq 0 ]; then
         echo -e "  ${GREEN}✅${RESET} $message"
     else
+        ALL_PASS=false
         echo -e "  ${RED}❌${RESET} $message"
     fi
 }
@@ -50,7 +51,6 @@ grep_check() {
     if grep -q -- "$pattern" "$README_PATH"; then
         check 0 "$message found"
     else
-        ALL_PASS=false
         check 1 "$message not found"
     fi
 }
