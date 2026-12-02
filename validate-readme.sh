@@ -84,10 +84,12 @@ else
     else
         LINK_EXIT_CODE=$?
     fi
-    BROKEN_LINKS="$(printf '%s\n' "$LINK_OUTPUT" | grep -c "✖" || true)"
+    # Count broken links by matching ✖ followed by a URL (handles both
+    # real markdown-link-check format [✖] URL and stub format ✖ URL)
+    BROKEN_LINKS="$(printf '%s\n' "$LINK_OUTPUT" | grep -cE '✖.*https?://' || true)"
 
     # If exit code is non-zero there are broken links; if exit code is 0
-    # but grep found ✖ markers (grep -c returns 0 with exit 1 when no match),
+    # but grep found ✖ markers (grep -c returns 1 with exit code when no match),
     # BROKEN_LINKS will still reflect the count correctly.
     if [ "$LINK_EXIT_CODE" -ne 0 ] || [ "$BROKEN_LINKS" -gt 0 ]; then
         ALL_PASS=false
