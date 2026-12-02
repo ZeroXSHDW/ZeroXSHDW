@@ -91,13 +91,24 @@ else
     fi
     # Count broken links by matching ✖ followed by a URL (handles both
     # real markdown-link-check format [✖] URL and stub format ✖ URL)
+    # || true prevents set -e from killing the script when grep -c finds 0 matches
     BROKEN_LINKS="$(printf '%s\n' "$LINK_OUTPUT" | grep -cE '✖.*https?://' || true)"
 
     # If exit code is non-zero there are broken links; if exit code is 0
     # but grep found ✖ markers (grep -c returns 1 with exit code when no match),
-    # BROKEN_LINKS will still reflect the count correctly.
+    # BROKEN_LINKS will still reflect the count correctly due to || true above.
     if [ "$LINK_EXIT_CODE" -ne 0 ] || [ "$BROKEN_LINKS" -gt 0 ]; then
         ALL_PASS=false
+        # Show the broken links for debugging (useful when running manually)
+        if [ "$BROKEN_LINKS" -gt 0 ]; then
+            BROKEN_LIST="$(printf '%s\n' "$LINK_OUTPUT" | grep -E '✖.*https?://' || true)"
+            if [ -n "$BROKEN_LIST" ]; then
+                echo "  Broken links found:"
+                echo "$BROKEN_LIST" | while IFS= read -r line; do
+                    echo "    $line"
+                done
+            fi
+        fi
         check 1 "Link validation failed (exit code: $LINK_EXIT_CODE, $BROKEN_LINKS broken link(s) found)"
     else
         check 0 "All links are valid"

@@ -316,7 +316,7 @@ fi
 
 # Test 27: Script validates that all checks run even if one fails
 echo ""
-echo "Test 28: All checks run even when one fails"
+echo "Test 27: All checks run even when one fails"
 output="$(run_validation_with_readme 's/CYBER-DECK/CYBER-DECK-REMOVED/g')" || true
 # Should report both the missing CYBER-DECK AND still check other items
 CYBER_DECK_FAIL=$(echo "$output" | grep -c "❌ 'CYBER-DECK' tagline not found" || echo 0)
@@ -324,6 +324,33 @@ if [ "$CYBER_DECK_FAIL" -eq 1 ]; then
     echo "  ✅ Script reports missing tagline and continues other checks"
 else
     echo "  ❌ Script should report missing CYBER-DECK tagline"
+    exit 1
+fi
+
+# Test 28: Script validates that link check errors don't cause silent exit
+echo ""
+echo "Test 28: Link check failure is properly captured (no silent exit)"
+# Create stub npx that fails - verify the script continues and reports failure
+new_temp_dir
+STUB_BIN="$LAST_TEMP_DIR"
+cat > "$STUB_BIN/npx" <<'EOF'
+#!/usr/bin/env bash
+# Stub for markdown-link-check: simulate network error
+echo "Network error occurred"
+exit 124
+EOF
+chmod +x "$STUB_BIN/npx"
+new_temp_dir
+LINK_TMP_DIR="$LAST_TEMP_DIR"
+cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$LINK_TMP_DIR/"
+# The script should capture failure and report it, not silently exit
+output="$(PATH="$STUB_BIN:$PATH" bash "$LINK_TMP_DIR/validate-readme.sh" 2>&1)" || true
+# Should see the link check failure reported
+if echo "$output" | grep -q "Link validation failed"; then
+    echo "  ✅ Link check failure properly captured and reported"
+else
+    echo "  ❌ Link check failure not properly captured"
+    echo "  Output: $output"
     exit 1
 fi
 
