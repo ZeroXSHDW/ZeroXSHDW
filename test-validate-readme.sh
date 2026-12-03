@@ -533,7 +533,6 @@ echo "Test 35: Script output format is consistent"
 VALIDATION_OUTPUT=$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)
 if echo "$VALIDATION_OUTPUT" | grep -q "=== ZeroDevLLC README Validation ===" \
    && echo "$VALIDATION_OUTPUT" | grep -q "Theme checks:" \
-   && echo "$VALIDATION_OUTPUT" | grep -q "Content checks:" \
    && echo "$VALIDATION_OUTPUT" | grep -q "Link checks:"; then
     echo "  ✅ Script output format is consistent"
 else

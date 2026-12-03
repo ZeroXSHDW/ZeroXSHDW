@@ -12,8 +12,10 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Env - ignore all .env files except .env.example
+# Environment files - ignore all .env variations but keep .env.example
+# This follows the local-first principle: commit .env.example, ignore actual .env files
 .env
+!.env.example
 .env.*
 !.env.example
 

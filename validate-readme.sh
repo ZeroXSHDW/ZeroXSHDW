@@ -77,17 +77,35 @@ grep_check() {
 # Check cyber-deck theme compliance
 echo ""
 echo "Theme checks:"
-grep_check "Dark background (#050a08)" "050a08"
-grep_check "Neon cyan (#00f0ff)" "00f0ff"
-grep_check "Neon green (#00ff88)" "00ff88"
 
-# Check key requirements
-echo ""
-echo "Content checks:"
-grep_check "'CYBER-DECK' tagline" "CYBER-DECK ·"
-grep_check "'LOCAL-FIRST' principle" "LOCAL-FIRST ·"
-grep_check "'NO CLOUD' principle" "NO CLOUD ·"
-grep_check "'NO TELEMETRY' principle" "NO TELEMETRY"
+# Theme color patterns and display descriptions (fixed-string greps)
+THEME_COLORS=(
+    "050a08" "Dark background (#050a08)"
+    "00f0ff" "Neon cyan (#00f0ff)"
+    "00ff88" "Neon green (#00ff88)"
+)
+
+# Principle patterns and display descriptions
+PRINCIPLES=(
+    "CYBER-DECK ·" "'CYBER-DECK' tagline"
+    "LOCAL-FIRST ·" "'LOCAL-FIRST' principle"
+    "NO CLOUD ·" "'NO CLOUD' principle"
+    "NO TELEMETRY" "'NO TELEMETRY' principle"
+)
+
+# Check theme colors using fixed-string grep
+for ((i=0; i<${#THEME_COLORS[@]}; i+=2)); do
+    pattern="${THEME_COLORS[$i]}"
+    description="${THEME_COLORS[$i+1]}"
+    grep_check "$description" "$pattern"
+done
+
+# Check required principles using fixed-string grep
+for ((i=0; i<${#PRINCIPLES[@]}; i+=2)); do
+    pattern="${PRINCIPLES[$i]}"
+    description="${PRINCIPLES[$i+1]}"
+    grep_check "$description" "$pattern"
+done
 
 # Check for broken links
 echo ""
