@@ -5,7 +5,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    types: []
 
 # Cancel superseded runs on the same branch or PR
 concurrency:
@@ -17,12 +16,28 @@ jobs:
     name: Validate README and run tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      # Cache the npx download of markdown-link-check (pinned version) so
+      # repeated runs skip the install.
+      - name: Cache npx markdown-link-check
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm/_npx
+          key: npx-markdown-link-check-3.15.0
 
       # validate-readme.sh checks README presence, cyber-deck theme colors,
       # required principles, and markdown link integrity in one pass.
       - name: Validate README
         run: bash validate-readme.sh
+
+      # Lint shell scripts (shellcheck is preinstalled on GitHub runners).
+      - name: Lint shell scripts
+        run: |
+          if ! command -v shellcheck > /dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          fi
+          shellcheck --severity=style validate-readme.sh test-validate-readme.sh
 
       - name: Run test suite
         run: bash test-validate-readme.sh
@@ -31,7 +46,7 @@ jobs:
         if: always()
         run: |
           echo "=== CI Summary ==="
-          echo "Repository: ZeroDevLLC/ZeroXSHDW"
+          echo "Repository: ${{ github.repository }}"
           echo "Commit: ${{ github.sha }}"
           echo "Branch: ${{ github.ref_name }}"
-          echo "README validation and test suite completed."
+          echo "README validation, shellcheck lint, and test suite completed."

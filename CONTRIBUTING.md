@@ -7,6 +7,7 @@ Thanks for contributing to ZeroDevLLC.
 - Match the cyber-deck theme (dark bg, neon green/cyan accents, monospace).
 - Add tests where applicable.
 - Run the project's CI before submitting.
+- Lint shell scripts with `shellcheck --severity=style *.sh` when available.
 - Validate README compliance: `./validate-readme.sh`
 
 ## Pull requests
@@ -16,7 +17,7 @@ Thanks for contributing to ZeroDevLLC.
 
 ## Local development
 - Run `./validate-readme.sh` to verify cyber-deck theme compliance
-- The GitHub Actions CI runs `validate-readme.sh` (README presence, theme colors, required principles, and markdown links) plus the test suite
-- Ensure `.gitignore` follows the local-first pattern (ignores `.env` except `.env.example`)
+- The GitHub Actions CI runs `validate-readme.sh` (README presence, theme colors, required principles, and markdown links), lints shell scripts with shellcheck, and runs the test suite
+- Ensure `.gitignore` follows the local-first pattern (ignores `.env` and `.env.*` except `.env.example`)
 
 ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry

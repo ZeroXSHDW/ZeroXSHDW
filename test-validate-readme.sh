@@ -21,6 +21,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Temporary directories created by the tests below, removed on exit even when
 # a test fails. The repository README.md is never modified by these tests.
 CLEANUP_DIRS=()
+# Invoked indirectly via the EXIT trap, hence the shellcheck exemption.
+# shellcheck disable=SC2317
 cleanup() {
     if [ "${#CLEANUP_DIRS[@]}" -gt 0 ]; then
         rm -rf "${CLEANUP_DIRS[@]}"
@@ -40,15 +42,20 @@ new_temp_dir() {
 # SED_EXPR to a copy of the real one. Prints the validation output and returns
 # the script's exit status. Cleans up after itself, so it is safe to call
 # inside a command substitution.
+#
+# Link checks are stubbed (see HERMETIC_STUB below) so these content-mutation
+# tests stay hermetic: no network access, no npx downloads, fully deterministic.
 run_validation_with_readme() {
     local sed_expr="$1"
     local tmp_dir output status
     tmp_dir="$(mktemp -d)"
     cp "$SCRIPT_DIR/validate-readme.sh" "$tmp_dir/"
     cp "$SCRIPT_DIR/README.md" "$tmp_dir/"
-    sed -i "$sed_expr" "$tmp_dir/README.md"
+    # -i.bak works with both GNU and BSD sed (plain `sed -i` fails on macOS).
+    sed -i.bak "$sed_expr" "$tmp_dir/README.md"
+    rm -f "$tmp_dir/README.md.bak"
     status=0
-    output="$(bash "$tmp_dir/validate-readme.sh" 2>&1)" || status=$?
+    output="$(PATH="$HERMETIC_STUB:$PATH" bash "$tmp_dir/validate-readme.sh" 2>&1)" || status=$?
     rm -rf "$tmp_dir"
     printf '%s\n' "$output"
     return "$status"
@@ -65,15 +72,18 @@ assert_exit_0() {
     fi
 }
 
+# Assert that COMMAND fails (non-zero exit) AND its output reports a ❌ check.
+# Verifying both prevents a command that merely prints ❌ while succeeding
+# from passing the assertion.
 assert_exit_1() {
     local description="$1"
     local command="$2"
-    local output
-    output="$(eval "$command" 2>&1)" || true
-    if echo "$output" | grep -q "❌"; then
+    local status=0 output
+    output="$(eval "$command" 2>&1)" || status=$?
+    if [ "$status" -ne 0 ] && echo "$output" | grep -q "❌"; then
         echo "  ✅ $description"
     else
-        echo "  ❌ $description (expected failure with ❌ but got success)"
+        echo "  ❌ $description (expected non-zero exit with ❌, got exit: $status)"
         echo "  Output: $output"
         exit 1
     fi
@@ -94,6 +104,21 @@ assert_output_contains() {
 }
 
 echo "=== Running ZeroDevLLC README Validation Tests ==="
+
+# Hermetic link-check stub: content-mutation tests must not depend on the
+# network. This stub emulates a successful markdown-link-check run so that
+# `run_validation_with_readme` and the temp-README tests below exercise the
+# validation logic without npx downloads or HTTP requests. Tests 23 and 28
+# install their own (failing) stubs to cover the broken-link paths, and
+# Tests 1, 9, 18 and 35 run the real link checker against the live README.
+new_temp_dir
+HERMETIC_STUB="$LAST_TEMP_DIR"
+cat > "$HERMETIC_STUB/npx" <<'EOF'
+#!/usr/bin/env bash
+# Stub for markdown-link-check: simulate a successful link check
+exit 0
+EOF
+chmod +x "$HERMETIC_STUB/npx"
 
 # Test 1: Script runs successfully with valid README
 echo ""
@@ -201,14 +226,28 @@ else
     exit 1
 fi
 
-# Validate CI workflow YAML syntax
+# Validate CI workflow YAML syntax. Try python3+PyYAML first, then ruby; if
+# no YAML parser is available, skip rather than conflate "linter missing"
+# with "invalid YAML".
 echo ""
 echo "Test 15b: CI workflow YAML syntax valid"
-if python3 -c "import yaml; yaml.safe_load(open('$SCRIPT_DIR/.github/workflows/ci.yml'))" 2>/dev/null; then
-    echo "  ✅ CI workflow YAML is valid"
+CI_YML="$SCRIPT_DIR/.github/workflows/ci.yml"
+if python3 -c "import yaml" 2> /dev/null; then
+    if python3 -c "import yaml, sys; yaml.safe_load(open(sys.argv[1]))" "$CI_YML" 2> /dev/null; then
+        echo "  ✅ CI workflow YAML is valid"
+    else
+        echo "  ❌ CI workflow YAML is invalid"
+        exit 1
+    fi
+elif command -v ruby &> /dev/null; then
+    if ruby -ryaml -e "YAML.load_file(ARGV[0])" "$CI_YML" 2> /dev/null; then
+        echo "  ✅ CI workflow YAML is valid (ruby)"
+    else
+        echo "  ❌ CI workflow YAML is invalid"
+        exit 1
+    fi
 else
-    echo "  ❌ CI workflow YAML is invalid"
-    exit 1
+    echo "  ⚠️  No YAML parser available (python3+PyYAML or ruby), skipping syntax check"
 fi
 
 # Test 16: validate-readme.sh is valid bash script
@@ -331,8 +370,10 @@ fi
 echo ""
 echo "Test 27: All checks run even when one fails"
 output="$(run_validation_with_readme 's/CYBER-DECK/CYBER-DECK-REMOVED/g')" || true
-# Should report both the missing CYBER-DECK AND still check other items
-CYBER_DECK_FAIL=$(echo "$output" | grep -c "❌ 'CYBER-DECK' tagline not found" || echo 0)
+# Should report both the missing CYBER-DECK AND still check other items.
+# `|| true` (not `|| echo 0`) keeps a 0-match count clean: grep -c already
+# prints "0", so echoing another 0 would corrupt the value.
+CYBER_DECK_FAIL="$(echo "$output" | grep -c "❌ 'CYBER-DECK' tagline not found" || true)"
 if [ "$CYBER_DECK_FAIL" -eq 1 ]; then
     echo "  ✅ Script reports missing tagline and continues other checks"
 else
@@ -382,7 +423,7 @@ cat > "$TMP_DIR/README.md" <<'EOF'
   <img src="test.svg" alt="Test" />
 </p>
 EOF
-MISSING_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+MISSING_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
 # This should fail since the test README has theme colors but missing content principles
 if echo "$MISSING_OUTPUT" | grep -q "❌ 'CYBER-DECK' tagline not found" \
    && echo "$MISSING_OUTPUT" | grep -q "❌ 'LOCAL-FIRST' principle not found" \
@@ -420,7 +461,7 @@ EOF
 # Run validate-readme.sh in temp dir - it should still pass (the pattern "LOCAL-FIRST ·"
 # won't be found, but the script shouldn't crash; however, we test the grep_check
 # function directly by checking the script contains -qF)
-OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
 # The script should not crash due to regex interpretation issues
 if echo "$OUTPUT" | grep -q "=== ZeroDevLLC README Validation ==="; then
     echo "  ✅ Script handles patterns without regex crashes"
@@ -476,7 +517,7 @@ TMP_DIR="$LAST_TEMP_DIR"
 cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
 cat > "$TMP_DIR/README.md" <<'EOF'
 EOF
-EMPTY_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+EMPTY_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
 if echo "$EMPTY_OUTPUT" | grep -q "❌ 'CYBER-DECK' tagline not found" \
    && echo "$EMPTY_OUTPUT" | grep -q "❌ 'LOCAL-FIRST' principle not found"; then
     echo "  ✅ Script correctly reports missing content in empty README"
@@ -528,6 +569,89 @@ if [ -f "$SCRIPT_DIR/.editorconfig" ]; then
     echo "  ✅ .editorconfig file exists"
 else
     echo "  ❌ .editorconfig file not found"
+    exit 1
+fi
+
+# Test 39: NO_COLOR=1 disables colored output (no ANSI escape codes)
+echo ""
+echo "Test 39: NO_COLOR disables ANSI colors in validation output"
+NO_COLOR_OUTPUT="$(NO_COLOR=1 PATH="$HERMETIC_STUB:$PATH" bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)" || true
+if echo "$NO_COLOR_OUTPUT" | grep -q $'\033\['; then
+    echo "  ❌ Output still contains ANSI escape codes with NO_COLOR=1"
+    exit 1
+else
+    echo "  ✅ NO_COLOR=1 produces plain output without ANSI codes"
+fi
+
+# Test 40: Validation works when invoked from a different working directory
+echo ""
+echo "Test 40: Validation resolves README via script location, not CWD"
+CWD_STATUS=0
+(cd / && PATH="$HERMETIC_STUB:$PATH" bash "$SCRIPT_DIR/validate-readme.sh" > /dev/null 2>&1) || CWD_STATUS=$?
+if [ "$CWD_STATUS" -eq 0 ]; then
+    echo "  ✅ Script works when run from a different working directory"
+else
+    echo "  ❌ Script failed when invoked from / (exit: $CWD_STATUS)"
+    exit 1
+fi
+
+# Test 41: SVG banner stays on-theme (dark background + neon accents)
+echo ""
+echo "Test 41: SVG banner contains cyber-deck theme colors"
+if [ -f "$SCRIPT_DIR/assets/zerodev-banner.svg" ] \
+    && grep -q "050a08" "$SCRIPT_DIR/assets/zerodev-banner.svg" \
+    && grep -q "00f0ff" "$SCRIPT_DIR/assets/zerodev-banner.svg" \
+    && grep -q "00ff88" "$SCRIPT_DIR/assets/zerodev-banner.svg"; then
+    echo "  ✅ Banner SVG contains theme colors (050a08, 00f0ff, 00ff88)"
+else
+    echo "  ❌ Banner SVG is missing or off-theme"
+    exit 1
+fi
+
+# Test 42: Link check is killed after LINK_CHECK_TIMEOUT when `timeout` exists
+echo ""
+echo "Test 42: LINK_CHECK_TIMEOUT aborts a hung link check"
+if command -v timeout &> /dev/null; then
+    new_temp_dir
+    SLOW_STUB="$LAST_TEMP_DIR"
+    cat > "$SLOW_STUB/npx" <<'EOF'
+#!/usr/bin/env bash
+# Stub for markdown-link-check: simulate a hung network request
+sleep 30
+EOF
+    chmod +x "$SLOW_STUB/npx"
+    new_temp_dir
+    SLOW_TMP_DIR="$LAST_TEMP_DIR"
+    cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$SLOW_TMP_DIR/"
+    SLOW_STATUS=0
+    SLOW_START="$(date +%s)"
+    SLOW_OUTPUT="$(LINK_CHECK_TIMEOUT=2 PATH="$SLOW_STUB:$PATH" bash "$SLOW_TMP_DIR/validate-readme.sh" 2>&1)" || SLOW_STATUS=$?
+    SLOW_END="$(date +%s)"
+    SLOW_ELAPSED=$((SLOW_END - SLOW_START))
+    if [ "$SLOW_STATUS" -ne 0 ] && [ "$SLOW_ELAPSED" -lt 10 ] \
+        && echo "$SLOW_OUTPUT" | grep -q "Link validation failed"; then
+        echo "  ✅ Hung link check aborted after timeout (${SLOW_ELAPSED}s < 10s)"
+    else
+        echo "  ❌ Timeout not enforced (exit: $SLOW_STATUS, elapsed: ${SLOW_ELAPSED}s)"
+        echo "  Output: $SLOW_OUTPUT"
+        exit 1
+    fi
+else
+    echo "  ⚠️  timeout(1) not available, skipping timeout enforcement test"
+fi
+
+# Test 43: .gitignore ignores .env variants, not just the exact .env file
+echo ""
+echo "Test 43: .gitignore ignores .env variants but keeps .env.example"
+if git -C "$SCRIPT_DIR" check-ignore -q .env.local && git -C "$SCRIPT_DIR" check-ignore -q .env.production; then
+    if git -C "$SCRIPT_DIR" check-ignore -q .env.example; then
+        echo "  ❌ .env.example should not be ignored"
+        exit 1
+    else
+        echo "  ✅ .env variants ignored, .env.example tracked"
+    fi
+else
+    echo "  ❌ .gitignore does not ignore .env.local / .env.production"
     exit 1
 fi
 

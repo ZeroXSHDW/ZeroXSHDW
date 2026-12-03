@@ -23,6 +23,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 readonly README_PATH="${SCRIPT_DIR}/README.md"
 
+# Max seconds for the link check before it is killed (guards against a hung
+# network or npx install stalling CI). Override with LINK_CHECK_TIMEOUT.
+LINK_CHECK_TIMEOUT="${LINK_CHECK_TIMEOUT:-180}"
+
 # Colors for terminal output (fallback if not supported or NO_COLOR is set)
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     readonly GREEN=$'\033[32m'
@@ -98,8 +102,16 @@ validate_links() {
 
     # markdown-link-check exits non-zero when links are broken; capture the
     # output and exit status without letting `set -e` abort the script first.
+    # Wrap in `timeout` when available so a hung network or npx install cannot
+    # stall CI indefinitely (macOS lacks `timeout` unless coreutils is
+    # installed, hence the guard).
     local link_output link_exit_code broken_links
-    if link_output="$(npx markdown-link-check@3.15.0 "$README_PATH" 2>&1)"; then
+    local timeout_cmd=""
+    if command -v timeout &> /dev/null; then
+        timeout_cmd="timeout $LINK_CHECK_TIMEOUT"
+    fi
+    # shellcheck disable=SC2086  # intentional: empty $timeout_cmd expands to no words
+    if link_output="$($timeout_cmd npx markdown-link-check@3.15.0 "$README_PATH" 2>&1)"; then
         link_exit_code=0
     else
         link_exit_code=$?
