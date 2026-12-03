@@ -25,6 +25,8 @@ jobs:
         with:
           path: ~/.npm/_npx
           key: ${{ runner.os }}-npx-markdown-link-check-3.15.0
+          restore-keys: |
+            ${{ runner.os }}-npx-markdown-link-check-
 
       # validate-readme.sh checks README presence, cyber-deck theme colors,
       # required principles, and markdown link integrity in one pass.

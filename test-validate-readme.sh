@@ -22,7 +22,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # a test fails. The repository README.md is never modified by these tests.
 CLEANUP_DIRS=()
 # Invoked indirectly via the EXIT trap, hence the shellcheck exemption.
-# shellcheck disable=SC2317
+# shellcheck disable=SC2329
 cleanup() {
     if [ "${#CLEANUP_DIRS[@]}" -gt 0 ]; then
         rm -rf "${CLEANUP_DIRS[@]}"
@@ -80,7 +80,7 @@ assert_exit_1() {
     local command="$2"
     local status=0 output
     output="$(eval "$command" 2>&1)" || status=$?
-    if [ "$status" -ne 0 ] && echo "$output" | grep -q "❌"; then
+    if [ "$status" -ne 0 ] && grep -q "❌" <<< "$output"; then
         echo "  ✅ $description"
     else
         echo "  ❌ $description (expected non-zero exit with ❌, got exit: $status)"
@@ -94,7 +94,7 @@ assert_output_contains() {
     local description="$1"
     local output="$2"
     local expected="$3"
-    if echo "$output" | grep -q -- "$expected"; then
+    if grep -q -- "$expected" <<< "$output"; then
         echo "  ✅ $description"
     else
         echo "  ❌ $description (expected: $expected)"
@@ -164,7 +164,7 @@ assert_exit_0 "NO TELEMETRY principle found" "grep -q 'NO TELEMETRY' '$SCRIPT_DI
 echo ""
 echo "Test 9: Validation script produces correct output format"
 VALIDATION_OUTPUT=$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)
-if echo "$VALIDATION_OUTPUT" | grep -q -E "✅|❌"; then
+if grep -q -E "✅|❌" <<< "$VALIDATION_OUTPUT"; then
     echo "  ✅ Validation script produces checkmarks"
 else
     echo "  ❌ Validation script missing checkmarks"
@@ -324,8 +324,8 @@ cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$LINK_TMP_DIR/"
 status=0
 output="$(PATH="$STUB_BIN:$PATH" bash "$LINK_TMP_DIR/validate-readme.sh" 2>&1)" || status=$?
 if [ "$status" -ne 0 ] \
-    && echo "$output" | grep -q "❌ Link validation failed (exit code: 1, 1 broken link(s) found)" \
-    && echo "$output" | grep -q "=== Validation failed ==="; then
+    && grep -q "❌ Link validation failed (exit code: 1, 1 broken link(s) found)" <<< "$output" \
+    && grep -q "=== Validation failed ===" <<< "$output"; then
     echo "  ✅ Broken links reported and script exits non-zero"
 else
     echo "  ❌ Link validation failure not reported correctly"
@@ -343,9 +343,9 @@ assert_exit_1 "Validation reports ❌ and fails on a stripped README" \
 echo ""
 echo "Test 25: Missing multiple theme colors at once"
 output="$(run_validation_with_readme 's/050a08/000000/g; s/00f0ff/000000/g')" || true
-if echo "$output" | grep -q "❌ Dark background" \
-   && echo "$output" | grep -q "❌ Neon cyan" \
-   && echo "$output" | grep -q "=== Validation failed ==="; then
+if grep -q "❌ Dark background" <<< "$output" \
+   && grep -q "❌ Neon cyan" <<< "$output" \
+   && grep -q "=== Validation failed ===" <<< "$output"; then
     echo "  ✅ Script detects multiple missing colors and fails validation"
 else
     echo "  ❌ Script failed to detect multiple missing colors"
@@ -358,7 +358,7 @@ echo ""
 echo "Test 26: Minor modification that keeps valid pattern still passes validation"
 # The README has 'LOCAL-FIRST ·' - test that adding extra text nearby doesn't break it
 output="$(run_validation_with_readme 's/LOCAL-FIRST ·/LOCAL-FIRST · modified/g')" || true
-if echo "$output" | grep -q "✅ 'LOCAL-FIRST' principle found"; then
+if grep -q "✅ 'LOCAL-FIRST' principle found" <<< "$output"; then
     echo "  ✅ Script handles minor modifications to principles correctly"
 else
     echo "  ❌ Script should still find LOCAL-FIRST with extra text"
@@ -400,7 +400,7 @@ cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$LINK_TMP_DIR/"
 # The script should capture failure and report it, not silently exit
 output="$(PATH="$STUB_BIN:$PATH" bash "$LINK_TMP_DIR/validate-readme.sh" 2>&1)" || true
 # Should see the link check failure reported
-if echo "$output" | grep -q "Link validation failed"; then
+if grep -q "Link validation failed" <<< "$output"; then
     echo "  ✅ Link check failure properly captured and reported"
 else
     echo "  ❌ Link check failure not properly captured"
@@ -425,10 +425,10 @@ cat > "$TMP_DIR/README.md" <<'EOF'
 EOF
 MISSING_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
 # This should fail since the test README has theme colors but missing content principles
-if echo "$MISSING_OUTPUT" | grep -q "❌ 'CYBER-DECK' tagline not found" \
-   && echo "$MISSING_OUTPUT" | grep -q "❌ 'LOCAL-FIRST' principle not found" \
-   && echo "$MISSING_OUTPUT" | grep -q "❌ 'NO CLOUD' principle not found" \
-   && echo "$MISSING_OUTPUT" | grep -q "❌ 'NO TELEMETRY' principle not found"; then
+if grep -q "❌ 'CYBER-DECK' tagline not found" <<< "$MISSING_OUTPUT" \
+   && grep -q "❌ 'LOCAL-FIRST' principle not found" <<< "$MISSING_OUTPUT" \
+   && grep -q "❌ 'NO CLOUD' principle not found" <<< "$MISSING_OUTPUT" \
+   && grep -q "❌ 'NO TELEMETRY' principle not found" <<< "$MISSING_OUTPUT"; then
     echo "  ✅ Script correctly reports missing content principles"
 else
     echo "  ❌ Script should report missing content principles"
@@ -463,7 +463,7 @@ EOF
 # function directly by checking the script contains -qF)
 OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
 # The script should not crash due to regex interpretation issues
-if echo "$OUTPUT" | grep -q "=== ZeroDevLLC README Validation ==="; then
+if grep -q "=== ZeroDevLLC README Validation ===" <<< "$OUTPUT"; then
     echo "  ✅ Script handles patterns without regex crashes"
 else
     echo "  ❌ Script failed unexpectedly"
@@ -475,7 +475,7 @@ fi
 echo ""
 echo "Test 31: Script detects modified NO CLOUD pattern"
 output="$(run_validation_with_readme 's/NO CLOUD ·/NO CLOUD-REMOVED ·/g')" || true
-if echo "$output" | grep -q "❌ 'NO CLOUD' principle not found"; then
+if grep -q "❌ 'NO CLOUD' principle not found" <<< "$output"; then
     echo "  ✅ Script correctly detects modified NO CLOUD pattern"
 else
     echo "  ❌ Script should detect modified NO CLOUD pattern"
@@ -487,7 +487,7 @@ fi
 echo ""
 echo "Test 32: Script detects modified NO TELEMETRY pattern"
 output="$(run_validation_with_readme 's/NO TELEMETRY/NO-TELEMETRY-REMOVED/g')" || true
-if echo "$output" | grep -q "❌ 'NO TELEMETRY' principle not found"; then
+if grep -q "❌ 'NO TELEMETRY' principle not found" <<< "$output"; then
     echo "  ✅ Script correctly detects modified NO TELEMETRY pattern"
 else
     echo "  ❌ Script should detect modified NO TELEMETRY pattern"
@@ -499,9 +499,9 @@ fi
 echo ""
 echo "Test 33: Missing all theme colors at once"
 output="$(run_validation_with_readme 's/050a08/000000/g; s/00f0ff/000000/g; s/00ff88/000000/g')" || true
-if echo "$output" | grep -q "❌ Dark background" \
-   && echo "$output" | grep -q "❌ Neon cyan" \
-   && echo "$output" | grep -q "❌ Neon green"; then
+if grep -q "❌ Dark background" <<< "$output" \
+   && grep -q "❌ Neon cyan" <<< "$output" \
+   && grep -q "❌ Neon green" <<< "$output"; then
     echo "  ✅ Script detects all missing theme colors"
 else
     echo "  ❌ Script failed to detect all missing theme colors"
@@ -518,8 +518,8 @@ cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
 cat > "$TMP_DIR/README.md" <<'EOF'
 EOF
 EMPTY_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
-if echo "$EMPTY_OUTPUT" | grep -q "❌ 'CYBER-DECK' tagline not found" \
-   && echo "$EMPTY_OUTPUT" | grep -q "❌ 'LOCAL-FIRST' principle not found"; then
+if grep -q "❌ 'CYBER-DECK' tagline not found" <<< "$EMPTY_OUTPUT" \
+   && grep -q "❌ 'LOCAL-FIRST' principle not found" <<< "$EMPTY_OUTPUT"; then
     echo "  ✅ Script correctly reports missing content in empty README"
 else
     echo "  ❌ Script should report missing content in empty README"
@@ -531,9 +531,9 @@ fi
 echo ""
 echo "Test 35: Script output format is consistent"
 VALIDATION_OUTPUT=$(bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)
-if echo "$VALIDATION_OUTPUT" | grep -q "=== ZeroDevLLC README Validation ===" \
-   && echo "$VALIDATION_OUTPUT" | grep -q "Theme checks:" \
-   && echo "$VALIDATION_OUTPUT" | grep -q "Link checks:"; then
+if grep -q "=== ZeroDevLLC README Validation ===" <<< "$VALIDATION_OUTPUT" \
+   && grep -q "Theme checks:" <<< "$VALIDATION_OUTPUT" \
+   && grep -q "Link checks:" <<< "$VALIDATION_OUTPUT"; then
     echo "  ✅ Script output format is consistent"
 else
     echo "  ❌ Script output format is inconsistent"
@@ -575,7 +575,7 @@ fi
 echo ""
 echo "Test 39: NO_COLOR disables ANSI colors in validation output"
 NO_COLOR_OUTPUT="$(NO_COLOR=1 PATH="$HERMETIC_STUB:$PATH" bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)" || true
-if echo "$NO_COLOR_OUTPUT" | grep -q $'\033\['; then
+if grep -q $'\033\[' <<< "$NO_COLOR_OUTPUT"; then
     echo "  ❌ Output still contains ANSI escape codes with NO_COLOR=1"
     exit 1
 else
@@ -628,7 +628,7 @@ EOF
     SLOW_END="$(date +%s)"
     SLOW_ELAPSED=$((SLOW_END - SLOW_START))
     if [ "$SLOW_STATUS" -ne 0 ] && [ "$SLOW_ELAPSED" -lt 10 ] \
-        && echo "$SLOW_OUTPUT" | grep -q "Link validation failed"; then
+        && grep -q "Link validation failed" <<< "$SLOW_OUTPUT"; then
         echo "  ✅ Hung link check aborted after timeout (${SLOW_ELAPSED}s < 10s)"
     else
         echo "  ❌ Timeout not enforced (exit: $SLOW_STATUS, elapsed: ${SLOW_ELAPSED}s)"
@@ -651,6 +651,22 @@ if git -C "$SCRIPT_DIR" check-ignore -q .env.local && git -C "$SCRIPT_DIR" check
     fi
 else
     echo "  ❌ .gitignore does not ignore .env.local / .env.production"
+    exit 1
+fi
+
+# Test 44: Non-numeric LINK_CHECK_TIMEOUT is rejected with a clear error
+# Regression test: an invalid value used to reach `timeout` and fail with a
+# confusing "invalid time interval" error instead of a validation message.
+echo ""
+echo "Test 44: Non-numeric LINK_CHECK_TIMEOUT is rejected"
+BAD_TIMEOUT_STATUS=0
+BAD_TIMEOUT_OUTPUT="$(LINK_CHECK_TIMEOUT=not-a-number PATH="$HERMETIC_STUB:$PATH" bash "$SCRIPT_DIR/validate-readme.sh" 2>&1)" || BAD_TIMEOUT_STATUS=$?
+if [ "$BAD_TIMEOUT_STATUS" -ne 0 ] \
+    && grep -q "LINK_CHECK_TIMEOUT must be a non-negative integer" <<< "$BAD_TIMEOUT_OUTPUT"; then
+    echo "  ✅ Invalid LINK_CHECK_TIMEOUT rejected with a clear error"
+else
+    echo "  ❌ Invalid LINK_CHECK_TIMEOUT not rejected correctly (exit: $BAD_TIMEOUT_STATUS)"
+    echo "  Output: $BAD_TIMEOUT_OUTPUT"
     exit 1
 fi
 

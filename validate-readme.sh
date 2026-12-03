@@ -23,9 +23,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 readonly README_PATH="${SCRIPT_DIR}/README.md"
 
+# Track overall success (initialized here so check() can set ALL_PASS=false early)
+ALL_PASS=true
+
 # Max seconds for the link check before it is killed (guards against a hung
 # network or npx install stalling CI). Override with LINK_CHECK_TIMEOUT.
 LINK_CHECK_TIMEOUT="${LINK_CHECK_TIMEOUT:-180}"
+if ! [[ "$LINK_CHECK_TIMEOUT" =~ ^[0-9]+$ ]]; then
+    echo "❌ LINK_CHECK_TIMEOUT must be a non-negative integer (got: $LINK_CHECK_TIMEOUT)" >&2
+    exit 1
+fi
 
 # Colors for terminal output (fallback if not supported or NO_COLOR is set)
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -65,9 +72,6 @@ if [ ! -f "$README_PATH" ]; then
     exit 1
 fi
 echo -e "${GREEN}✅${RESET} README.md present"
-
-# Track overall success
-ALL_PASS=true
 
 # Helper: run one grep check against the README and report it
 grep_check() {
@@ -132,7 +136,9 @@ validate_links() {
     local link_output link_exit_code broken_links
     local timeout_cmd=""
     if command -v timeout &> /dev/null; then
-        timeout_cmd="timeout $LINK_CHECK_TIMEOUT"
+        # -k: if the command ignores SIGTERM at the deadline, SIGKILL it after
+        # a 5s grace period instead of hanging forever.
+        timeout_cmd="timeout -k 5 $LINK_CHECK_TIMEOUT"
     fi
     # shellcheck disable=SC2086  # intentional: empty $timeout_cmd expands to no words
     if link_output="$($timeout_cmd npx markdown-link-check@3.15.0 "$README_PATH" 2>&1)"; then
