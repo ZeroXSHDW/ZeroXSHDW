@@ -1,5 +1,18 @@
 #!/usr/bin/env bash
+#
+# ZeroDevLLC README Validation Test Suite
+# =======================================
 # Tests for validate-readme.sh
+#
+# This test suite validates:
+# - README.md presence and content
+# - Theme color compliance (dark background, neon cyan, neon green)
+# - Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)
+# - Link validation functionality
+# - Graceful error handling
+# - Local-first configuration files (.env.example, .gitignore, .editorconfig)
+#
+# ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry
 
 set -euo pipefail
 
@@ -249,7 +262,7 @@ assert_output_contains "Script correctly detects missing NO CLOUD principle" "$o
 # Test 22: Validation script correctly reports missing NO TELEMETRY principle
 echo ""
 echo "Test 22: Validation reports missing NO TELEMETRY principle"
-output="$(run_validation_with_readme 's/NO TELEMETRY/REMOVED/g' 2>&1)" || true
+output="$(run_validation_with_readme 's/NO TELEMETRY/REMOVED/g')" || true
 assert_output_contains "Script correctly detects missing NO TELEMETRY principle" "$output" "❌ 'NO TELEMETRY' principle not found"
 
 # Test 23: Broken links are reported (link checker failure is not swallowed)
@@ -485,6 +498,36 @@ if echo "$VALIDATION_OUTPUT" | grep -q "=== ZeroDevLLC README Validation ===" \
 else
     echo "  ❌ Script output format is inconsistent"
     echo "  Output: $VALIDATION_OUTPUT"
+    exit 1
+fi
+
+# Test 36: .env.example file exists for local-first pattern
+echo ""
+echo "Test 36: .env.example file exists for environment variable pattern"
+if [ -f "$SCRIPT_DIR/.env.example" ]; then
+    echo "  ✅ .env.example file exists"
+else
+    echo "  ❌ .env.example file not found"
+    exit 1
+fi
+
+# Test 37: .gitignore follows local-first pattern (ignores .env, not .env.example)
+echo ""
+echo "Test 37: .gitignore follows local-first pattern"
+if grep -q "^\.env$" "$SCRIPT_DIR/.gitignore" && grep -q "!\.env.example" "$SCRIPT_DIR/.gitignore"; then
+    echo "  ✅ .gitignore follows local-first pattern (ignores .env, not .env.example)"
+else
+    echo "  ❌ .gitignore doesn't follow local-first pattern"
+    exit 1
+fi
+
+# Test 38: .editorconfig file exists for consistent formatting
+echo ""
+echo "Test 38: .editorconfig file exists for consistent formatting"
+if [ -f "$SCRIPT_DIR/.editorconfig" ]; then
+    echo "  ✅ .editorconfig file exists"
+else
+    echo "  ❌ .editorconfig file not found"
     exit 1
 fi
 

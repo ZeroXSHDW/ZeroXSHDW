@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# Validate README.md for ZeroDevLLC cyber-deck compliance
-# Checks theme colors, required principles, and markdown link integrity
+#
+# ZeroDevLLC README Validation Script
+# ====================================
+# Validates README.md for cyber-deck theme compliance
+#
+# This script checks:
+# 1. README.md file presence
+# 2. Cyber-deck theme colors (dark background, neon cyan, neon green)
+# 3. Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)
+# 4. Markdown link integrity using markdown-link-check
 #
 # Usage: ./validate-readme.sh
 # Exit codes: 0 = all checks passed, 1 = one or more checks failed
+#
+# ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry
 
 # Exit on error, undefined variable, or pipe failure
 set -euo pipefail

@@ -5,6 +5,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    types: []
 
 # Cancel superseded runs on the same branch or PR
 concurrency:
@@ -13,6 +14,7 @@ concurrency:
 
 jobs:
   validate:
+    name: Validate README and run tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,4 +31,7 @@ jobs:
         if: always()
         run: |
           echo "=== CI Summary ==="
+          echo "Repository: ZeroDevLLC/ZeroXSHDW"
+          echo "Commit: ${{ github.sha }}"
+          echo "Branch: ${{ github.ref_name }}"
           echo "README validation and test suite completed."
