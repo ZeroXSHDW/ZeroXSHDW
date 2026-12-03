@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.npm/_npx
-          key: npx-markdown-link-check-3.15.0
+          key: ${{ runner.os }}-npx-markdown-link-check-3.15.0
 
       # validate-readme.sh checks README presence, cyber-deck theme colors,
       # required principles, and markdown link integrity in one pass.
@@ -33,11 +33,7 @@ jobs:
 
       # Lint shell scripts (shellcheck is preinstalled on GitHub runners).
       - name: Lint shell scripts
-        run: |
-          if ! command -v shellcheck > /dev/null 2>&1; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          fi
-          shellcheck --severity=style validate-readme.sh test-validate-readme.sh
+        run: shellcheck --severity=style validate-readme.sh test-validate-readme.sh
 
       - name: Run test suite
         run: bash test-validate-readme.sh
