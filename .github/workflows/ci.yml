@@ -31,11 +31,16 @@ jobs:
       # validate-readme.sh checks README presence, cyber-deck theme colors,
       # required principles, and markdown link integrity in one pass.
       - name: Validate README
-        run: bash validate-readme.sh
+        run: bash validate-readme.sh --timeout 180
 
-      # Lint shell scripts (shellcheck is preinstalled on GitHub runners).
+      # Lint shell scripts (shellcheck available on GitHub runners; skip if absent).
       - name: Lint shell scripts
-        run: shellcheck --severity=style validate-readme.sh test-validate-readme.sh
+        run: |
+          if command -v shellcheck &> /dev/null; then
+            shellcheck --severity=style validate-readme.sh test-validate-readme.sh
+          else
+            echo "⚠️  shellcheck not available, skipping lint"
+          fi
 
       - name: Run test suite
         run: bash test-validate-readme.sh

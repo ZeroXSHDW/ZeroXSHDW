@@ -10,10 +10,53 @@
 # 3. Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)
 # 4. Markdown link integrity using markdown-link-check
 #
-# Usage: ./validate-readme.sh
+# Usage: ./validate-readme.sh [--help] [--timeout SECONDS]
+#   --help      Show this help message and exit
+#   --timeout   Override the LINK_CHECK_TIMEOUT (default: 180)
 # Exit codes: 0 = all checks passed, 1 = one or more checks failed
 #
 # ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry
+
+# Parse CLI arguments (before set -euo pipefail so --help works even with bad exit)
+HELP_MODE=0
+TIMEOUT_OVERRIDE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --help|-h)
+            HELP_MODE=1
+            shift
+            ;;
+        --timeout)
+            TIMEOUT_OVERRIDE="$2"
+            shift 2
+            ;;
+        *)
+            echo "❌ Unknown argument: $1" >&2
+            exit 1
+            ;;
+    esac
+done
+
+# Show help and exit early
+if [ "$HELP_MODE" -eq 1 ]; then
+    echo "ZeroDevLLC README Validation Script"
+    echo ""
+    echo "Usage: ./validate-readme.sh [--help] [--timeout SECONDS]"
+    echo ""
+    echo "Options:"
+    echo "  --help       Show this help message and exit"
+    echo "  --timeout    Override the LINK_CHECK_TIMEOUT (default: 180)"
+    echo ""
+    echo "This script checks:"
+    echo "  1. README.md file presence"
+    echo "  2. Cyber-deck theme colors (dark background, neon cyan, neon green)"
+    echo "  3. Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)"
+    echo "  4. Markdown link integrity using markdown-link-check"
+    exit 0
+fi
+
+# Track overall success (initialized here so check() can set ALL_PASS=false early)
+ALL_PASS=true
 
 # Exit on error, undefined variable, or pipe failure
 set -euo pipefail
@@ -23,8 +66,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 readonly README_PATH="${SCRIPT_DIR}/README.md"
 
-# Track overall success (initialized here so check() can set ALL_PASS=false early)
-ALL_PASS=true
+# Override timeout if requested
+if [ -n "$TIMEOUT_OVERRIDE" ]; then
+    if ! [[ "$TIMEOUT_OVERRIDE" =~ ^[0-9]+$ ]]; then
+        echo "❌ --timeout must be a non-negative integer (got: $TIMEOUT_OVERRIDE)" >&2
+        exit 1
+    fi
+    LINK_CHECK_TIMEOUT="$TIMEOUT_OVERRIDE"
+fi
 
 # Max seconds for the link check before it is killed (guards against a hung
 # network or npx install stalling CI). Override with LINK_CHECK_TIMEOUT.
@@ -177,6 +226,7 @@ validate_links() {
 validate_links
 
 echo ""
+
 if [ "$ALL_PASS" = true ]; then
     section "All checks passed"
     exit 0
