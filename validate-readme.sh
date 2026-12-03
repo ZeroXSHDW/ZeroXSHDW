@@ -38,18 +38,6 @@ else
     readonly RESET=''
 fi
 
-echo "=== ZeroDevLLC README Validation ==="
-
-# Check file exists
-if [ ! -f "$README_PATH" ]; then
-    echo "❌ README.md not found at $README_PATH"
-    exit 1
-fi
-echo -e "${GREEN}✅${RESET} README.md present"
-
-# Track overall success
-ALL_PASS=true
-
 # Helper: print a colored check result
 check() {
     local status="$1"
@@ -62,11 +50,31 @@ check() {
     fi
 }
 
+# Helper: section header
+section() {
+    local title="$1"
+    echo ""
+    echo "=== $title ==="
+}
+
+echo "=== ZeroDevLLC README Validation ==="
+
+# Check file exists
+if [ ! -f "$README_PATH" ]; then
+    echo "❌ README.md not found at $README_PATH"
+    exit 1
+fi
+echo -e "${GREEN}✅${RESET} README.md present"
+
+# Track overall success
+ALL_PASS=true
+
 # Helper: run one grep check against the README and report it
 grep_check() {
     local message="$1"
     local pattern="$2"
     # Use -F for fixed-string matching (avoids regex metacharacter gotchas)
+    # -- ensures pattern is not treated as an option
     if grep -qF -- "$pattern" "$README_PATH"; then
         check 0 "$message found"
     else
@@ -75,8 +83,7 @@ grep_check() {
 }
 
 # Check cyber-deck theme compliance
-echo ""
-echo "Theme checks:"
+section "Theme checks:"
 
 # Theme color patterns and display descriptions (fixed-string greps)
 THEME_COLORS=(
@@ -108,8 +115,7 @@ for ((i=0; i<${#PRINCIPLES[@]}; i+=2)); do
 done
 
 # Check for broken links
-echo ""
-echo "Link checks:"
+section "Link checks:"
 
 # Validate markdown links using markdown-link-check via npx
 validate_links() {
@@ -164,12 +170,11 @@ validate_links() {
 # Note: validate_links doesn't use 'return' for failures, it sets ALL_PASS=false
 validate_links
 
-# Final result
 echo ""
 if [ "$ALL_PASS" = true ]; then
-    echo "=== All checks passed ==="
+    section "All checks passed"
     exit 0
 else
-    echo "=== Validation failed ==="
+    section "Validation failed"
     exit 1
 fi
