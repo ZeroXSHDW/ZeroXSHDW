@@ -53,44 +53,9 @@ Current stable release: `1.0.0`
 
 This project is licensed under the MIT License.
 
---- CYBER-DECK · LOCAL-FIRST · NO CLOUD · NO TELEMETRY ---
-
-Upgraded continuously by **OpenCode** + **FreeLLMAPI** — zero-downtime automated refactoring, bug fixes, and feature upgrades.
-
-## Overview
-
-Zeroxshdw is a ZeroDevLLC project managed and upgraded via OpenCode + FreeLLMAPI.
-
-## Features
-
-- Automated engineering upgrades via OpenCode
-- FreeLLMAPI model routing (auto / auto:smart / auto:fast)
-- Stable versioning and MIT licensing
-- Continuous bug fixes and feature improvements
-
-## Installation
-
-```bash
-git clone https://github.com/ZeroXSHDW/ZeroXSHDW.git
-cd ZeroXSHDW
-```
-
-## Usage
-
-See project documentation and source for usage instructions.
-
-```bash
-# Example usage
-```
-
-## Version
-
-Current stable release: `1.0.0`
-
-## License
-
-This project is licensed under the MIT License.
-
 ---
 
+CYBER-DECK · LOCAL-FIRST · NO CLOUD · NO TELEMETRY
+
 Upgraded continuously by **OpenCode** + **FreeLLMAPI** — zero-downtime automated refactoring, bug fixes, and feature upgrades.
+
