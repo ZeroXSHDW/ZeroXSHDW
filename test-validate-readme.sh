@@ -18,11 +18,15 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# =============================================================================
+# Temp-file management
+# =============================================================================
+
 # Temporary directories created by the tests below, removed on exit even when
 # a test fails. The repository README.md is never modified by these tests.
 CLEANUP_DIRS=()
-# Invoked indirectly via the EXIT trap, hence the shellcheck exemption.
-# shellcheck disable=SC2329
+# Invoked indirectly via the EXIT trap, hence the shellcheck exemptions.
+# shellcheck disable=SC2329,SC2317
 cleanup() {
     if [ "${#CLEANUP_DIRS[@]}" -gt 0 ]; then
         rm -rf "${CLEANUP_DIRS[@]}"
@@ -38,29 +42,11 @@ new_temp_dir() {
     CLEANUP_DIRS+=("$LAST_TEMP_DIR")
 }
 
-# Run validate-readme.sh against a temporary README produced by applying
-# SED_EXPR to a copy of the real one. Prints the validation output and returns
-# the script's exit status. Cleans up after itself, so it is safe to call
-# inside a command substitution.
-#
-# Link checks are stubbed (see HERMETIC_STUB below) so these content-mutation
-# tests stay hermetic: no network access, no npx downloads, fully deterministic.
-run_validation_with_readme() {
-    local sed_expr="$1"
-    local tmp_dir output status
-    tmp_dir="$(mktemp -d)"
-    cp "$SCRIPT_DIR/validate-readme.sh" "$tmp_dir/"
-    cp "$SCRIPT_DIR/README.md" "$tmp_dir/"
-    # -i.bak works with both GNU and BSD sed (plain `sed -i` fails on macOS).
-    sed -i.bak "$sed_expr" "$tmp_dir/README.md"
-    rm -f "$tmp_dir/README.md.bak"
-    status=0
-    output="$(PATH="$HERMETIC_STUB:$PATH" bash "$tmp_dir/validate-readme.sh" 2>&1)" || status=$?
-    rm -rf "$tmp_dir"
-    printf '%s\n' "$output"
-    return "$status"
-}
+# =============================================================================
+# Assertion helpers
+# =============================================================================
 
+# Assert that COMMAND exits 0
 assert_exit_0() {
     local description="$1"
     local command="$2"
@@ -103,6 +89,102 @@ assert_output_contains() {
     fi
 }
 
+# Assert that FILE exists
+assert_file_exists() {
+    local description="$1"
+    local file="$2"
+    if [ -f "$file" ]; then
+        echo "  ✅ $description"
+    else
+        echo "  ❌ $description (file not found: $file)"
+        exit 1
+    fi
+}
+
+# Assert that FILE contains PATTERN (basic grep; supports anchored patterns)
+assert_file_contains() {
+    local description="$1"
+    local file="$2"
+    local pattern="$3"
+    if grep -q -- "$pattern" "$file"; then
+        echo "  ✅ $description"
+    else
+        echo "  ❌ $description (pattern: $pattern)"
+        exit 1
+    fi
+}
+
+# =============================================================================
+# Fixture & runner helpers
+# =============================================================================
+
+# Create a temp dir containing a copy of validate-readme.sh; path in
+# LAST_TEMP_DIR. Use *_with_readme to also copy the repository README.md.
+new_validator_dir() {
+    new_temp_dir
+    cp "$SCRIPT_DIR/validate-readme.sh" "$LAST_TEMP_DIR/"
+}
+
+new_validator_dir_with_readme() {
+    new_validator_dir
+    cp "$SCRIPT_DIR/README.md" "$LAST_TEMP_DIR/"
+}
+
+# Write an executable npx stub running BODY into DIR, for hermetic link checks
+make_npx_stub() {
+    local dir="$1"
+    local body="$2"
+    printf '#!/usr/bin/env bash\n%s\n' "$body" > "$dir/npx"
+    chmod +x "$dir/npx"
+}
+
+# Run validate-readme.sh from DIR, optionally prepending STUB_DIR to PATH.
+# Sets RUN_STATUS (exit code) and RUN_OUTPUT (stdout+stderr).
+run_validator() {
+    local dir="$1"
+    local stub_dir="${2:-}"
+    RUN_STATUS=0
+    if [ -n "$stub_dir" ]; then
+        RUN_OUTPUT="$(PATH="$stub_dir:$PATH" bash "$dir/validate-readme.sh" 2>&1)" || RUN_STATUS=$?
+    else
+        RUN_OUTPUT="$(bash "$dir/validate-readme.sh" 2>&1)" || RUN_STATUS=$?
+    fi
+}
+
+# Run validate-readme.sh against a temporary README produced by applying
+# SED_EXPR to a copy of the real one. Prints the validation output and returns
+# the script's exit status. Cleans up after itself, so it is safe to call
+# inside a command substitution.
+#
+# Link checks are stubbed (see HERMETIC_STUB below) so these content-mutation
+# tests stay hermetic: no network access, no npx downloads, fully deterministic.
+run_validation_with_readme() {
+    local sed_expr="$1"
+    local tmp_dir output status
+    tmp_dir="$(mktemp -d)"
+    cp "$SCRIPT_DIR/validate-readme.sh" "$tmp_dir/"
+    cp "$SCRIPT_DIR/README.md" "$tmp_dir/"
+    # -i.bak works with both GNU and BSD sed (plain `sed -i` fails on macOS).
+    sed -i.bak "$sed_expr" "$tmp_dir/README.md"
+    rm -f "$tmp_dir/README.md.bak"
+    status=0
+    output="$(PATH="$HERMETIC_STUB:$PATH" bash "$tmp_dir/validate-readme.sh" 2>&1)" || status=$?
+    rm -rf "$tmp_dir"
+    printf '%s\n' "$output"
+    return "$status"
+}
+
+# Apply SED_EXPR to a copy of the real README, run the validator, and assert
+# that the output contains EXPECTED.
+expect_validation_output() {
+    local sed_expr="$1"
+    local description="$2"
+    local expected="$3"
+    local output
+    output="$(run_validation_with_readme "$sed_expr")" || true
+    assert_output_contains "$description" "$output" "$expected"
+}
+
 echo "=== Running ZeroDevLLC README Validation Tests ==="
 
 # Hermetic link-check stub: content-mutation tests must not depend on the
@@ -113,12 +195,7 @@ echo "=== Running ZeroDevLLC README Validation Tests ==="
 # Tests 1, 9, 18 and 35 run the real link checker against the live README.
 new_temp_dir
 HERMETIC_STUB="$LAST_TEMP_DIR"
-cat > "$HERMETIC_STUB/npx" <<'EOF'
-#!/usr/bin/env bash
-# Stub for markdown-link-check: simulate a successful link check
-exit 0
-EOF
-chmod +x "$HERMETIC_STUB/npx"
+make_npx_stub "$HERMETIC_STUB" "exit 0"
 
 # Test 1: Script runs successfully with valid README
 echo ""
@@ -128,37 +205,37 @@ assert_exit_0 "validate-readme.sh exits 0" "bash '$SCRIPT_DIR/validate-readme.sh
 # Test 2: README contains dark background color
 echo ""
 echo "Test 2: README contains dark background (#050a08)"
-assert_exit_0 "Dark background found" "grep -q '050a08' '$SCRIPT_DIR/README.md'"
+assert_file_contains "Dark background found" "$SCRIPT_DIR/README.md" "050a08"
 
 # Test 3: README contains neon cyan
 echo ""
 echo "Test 3: README contains neon cyan (#00f0ff)"
-assert_exit_0 "Neon cyan found" "grep -q '00f0ff' '$SCRIPT_DIR/README.md'"
+assert_file_contains "Neon cyan found" "$SCRIPT_DIR/README.md" "00f0ff"
 
 # Test 4: README contains neon green
 echo ""
 echo "Test 4: README contains neon green (#00ff88)"
-assert_exit_0 "Neon green found" "grep -q '00ff88' '$SCRIPT_DIR/README.md'"
+assert_file_contains "Neon green found" "$SCRIPT_DIR/README.md" "00ff88"
 
 # Test 5: README contains CYBER-DECK tagline
 echo ""
 echo "Test 5: README contains CYBER-DECK tagline"
-assert_exit_0 "CYBER-DECK tagline found" "grep -q 'CYBER-DECK' '$SCRIPT_DIR/README.md'"
+assert_file_contains "CYBER-DECK tagline found" "$SCRIPT_DIR/README.md" "CYBER-DECK"
 
 # Test 6: README contains LOCAL-FIRST principle
 echo ""
 echo "Test 6: README contains LOCAL-FIRST principle"
-assert_exit_0 "LOCAL-FIRST principle found" "grep -q 'LOCAL-FIRST' '$SCRIPT_DIR/README.md'"
+assert_file_contains "LOCAL-FIRST principle found" "$SCRIPT_DIR/README.md" "LOCAL-FIRST"
 
 # Test 7: README contains NO CLOUD principle
 echo ""
 echo "Test 7: README contains NO CLOUD principle"
-assert_exit_0 "NO CLOUD principle found" "grep -q 'NO CLOUD' '$SCRIPT_DIR/README.md'"
+assert_file_contains "NO CLOUD principle found" "$SCRIPT_DIR/README.md" "NO CLOUD"
 
 # Test 8: README contains NO TELEMETRY principle
 echo ""
 echo "Test 8: README contains NO TELEMETRY principle"
-assert_exit_0 "NO TELEMETRY principle found" "grep -q 'NO TELEMETRY' '$SCRIPT_DIR/README.md'"
+assert_file_contains "NO TELEMETRY principle found" "$SCRIPT_DIR/README.md" "NO TELEMETRY"
 
 # Test 9: Validation script output format check
 echo ""
@@ -174,16 +251,14 @@ fi
 # Test 10: Script handles missing README gracefully
 echo ""
 echo "Test 10: Validation script fails gracefully when README is missing"
-new_temp_dir
+new_validator_dir
 TMP_DIR="$LAST_TEMP_DIR"
-cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
-status=0
-MISSING_OUTPUT="$(bash "$TMP_DIR/validate-readme.sh" 2>&1)" || status=$?
-if [ "$status" -ne 0 ]; then
+run_validator "$TMP_DIR"
+if [ "$RUN_STATUS" -ne 0 ]; then
     echo "  ✅ Script correctly fails when README.md is missing"
 else
     echo "  ❌ Script should fail when README.md is missing"
-    echo "  Output: $MISSING_OUTPUT"
+    echo "  Output: $RUN_OUTPUT"
     exit 1
 fi
 
@@ -201,30 +276,25 @@ fi
 # Test 12: validate-readme.sh detects missing dark background color
 echo ""
 echo "Test 12: validate-readme.sh reports failure when dark background is missing"
-output="$(run_validation_with_readme 's/050a08/000000/g')" || true
-assert_output_contains "Script correctly detects missing dark background" "$output" "❌ Dark background"
+expect_validation_output 's/050a08/000000/g' \
+    "Script correctly detects missing dark background" "❌ Dark background"
 
 # Test 13: validate-readme.sh detects missing neon cyan
 echo ""
 echo "Test 13: validate-readme.sh reports failure when neon cyan is missing"
-output="$(run_validation_with_readme 's/00f0ff/000000/g')" || true
-assert_output_contains "Script correctly detects missing neon cyan" "$output" "❌ Neon cyan"
+expect_validation_output 's/00f0ff/000000/g' \
+    "Script correctly detects missing neon cyan" "❌ Neon cyan"
 
 # Test 14: validate-readme.sh detects missing neon green
 echo ""
 echo "Test 14: validate-readme.sh reports failure when neon green is missing"
-output="$(run_validation_with_readme 's/00ff88/000000/g')" || true
-assert_output_contains "Script correctly detects missing neon green" "$output" "❌ Neon green"
+expect_validation_output 's/00ff88/000000/g' \
+    "Script correctly detects missing neon green" "❌ Neon green"
 
 # Test 15: CI workflow files exist and are valid YAML
 echo ""
 echo "Test 15: CI workflow files exist and are valid YAML"
-if [ -f "$SCRIPT_DIR/.github/workflows/ci.yml" ]; then
-    echo "  ✅ CI workflow file exists"
-else
-    echo "  ❌ CI workflow file not found"
-    exit 1
-fi
+assert_file_exists "CI workflow file exists" "$SCRIPT_DIR/.github/workflows/ci.yml"
 
 # Validate CI workflow YAML syntax. Try python3+PyYAML first, then ruby; if
 # no YAML parser is available, skip rather than conflate "linter missing"
@@ -283,26 +353,26 @@ fi
 # Test 19: Validation script correctly reports missing CYBER-DECK tagline
 echo ""
 echo "Test 19: Validation reports missing CYBER-DECK tagline"
-output="$(run_validation_with_readme 's/CYBER-DECK/CYBER-DECK-REMOVED/g')" || true
-assert_output_contains "Script correctly detects missing CYBER-DECK tagline" "$output" "❌ 'CYBER-DECK' tagline not found"
+expect_validation_output 's/CYBER-DECK/CYBER-DECK-REMOVED/g' \
+    "Script correctly detects missing CYBER-DECK tagline" "❌ 'CYBER-DECK' tagline not found"
 
 # Test 20: Validation script correctly reports missing LOCAL-FIRST principle
 echo ""
 echo "Test 20: Validation reports missing LOCAL-FIRST principle"
-output="$(run_validation_with_readme 's/LOCAL-FIRST/LOCAL-FIRST-REMOVED/g')" || true
-assert_output_contains "Script correctly detects missing LOCAL-FIRST principle" "$output" "❌ 'LOCAL-FIRST' principle not found"
+expect_validation_output 's/LOCAL-FIRST/LOCAL-FIRST-REMOVED/g' \
+    "Script correctly detects missing LOCAL-FIRST principle" "❌ 'LOCAL-FIRST' principle not found"
 
 # Test 21: Validation script correctly reports missing NO CLOUD principle
 echo ""
 echo "Test 21: Validation reports missing NO CLOUD principle"
-output="$(run_validation_with_readme 's/NO CLOUD ·/NO CLOUD REMOVED ·/g')" || true
-assert_output_contains "Script correctly detects missing NO CLOUD principle" "$output" "❌ 'NO CLOUD' principle not found"
+expect_validation_output 's/NO CLOUD ·/NO CLOUD REMOVED ·/g' \
+    "Script correctly detects missing NO CLOUD principle" "❌ 'NO CLOUD' principle not found"
 
 # Test 22: Validation script correctly reports missing NO TELEMETRY principle
 echo ""
 echo "Test 22: Validation reports missing NO TELEMETRY principle"
-output="$(run_validation_with_readme 's/NO TELEMETRY/REMOVED/g')" || true
-assert_output_contains "Script correctly detects missing NO TELEMETRY principle" "$output" "❌ 'NO TELEMETRY' principle not found"
+expect_validation_output 's/NO TELEMETRY/REMOVED/g' \
+    "Script correctly detects missing NO TELEMETRY principle" "❌ 'NO TELEMETRY' principle not found"
 
 # Test 23: Broken links are reported (link checker failure is not swallowed)
 # Regression test: validate-readme.sh used to exit silently at the link check
@@ -311,25 +381,17 @@ echo ""
 echo "Test 23: Broken links are reported and fail validation"
 new_temp_dir
 STUB_BIN="$LAST_TEMP_DIR"
-cat > "$STUB_BIN/npx" <<'EOF'
-#!/usr/bin/env bash
-# Stub for markdown-link-check: report one broken link and exit non-zero
-echo "✖ https://example.com/broken → 404"
-exit 1
-EOF
-chmod +x "$STUB_BIN/npx"
-new_temp_dir
+make_npx_stub "$STUB_BIN" $'echo "✖ https://example.com/broken → 404"\nexit 1'
+new_validator_dir_with_readme
 LINK_TMP_DIR="$LAST_TEMP_DIR"
-cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$LINK_TMP_DIR/"
-status=0
-output="$(PATH="$STUB_BIN:$PATH" bash "$LINK_TMP_DIR/validate-readme.sh" 2>&1)" || status=$?
-if [ "$status" -ne 0 ] \
-    && grep -q "❌ Link validation failed (exit code: 1, 1 broken link(s) found)" <<< "$output" \
-    && grep -q "=== Validation failed ===" <<< "$output"; then
+run_validator "$LINK_TMP_DIR" "$STUB_BIN"
+if [ "$RUN_STATUS" -ne 0 ] \
+    && grep -q "❌ Link validation failed (exit code: 1, 1 broken link(s) found)" <<< "$RUN_OUTPUT" \
+    && grep -q "=== Validation failed ===" <<< "$RUN_OUTPUT"; then
     echo "  ✅ Broken links reported and script exits non-zero"
 else
     echo "  ❌ Link validation failure not reported correctly"
-    echo "  Output: $output"
+    echo "  Output: $RUN_OUTPUT"
     exit 1
 fi
 
@@ -357,14 +419,8 @@ fi
 echo ""
 echo "Test 26: Minor modification that keeps valid pattern still passes validation"
 # The README has 'LOCAL-FIRST ·' - test that adding extra text nearby doesn't break it
-output="$(run_validation_with_readme 's/LOCAL-FIRST ·/LOCAL-FIRST · modified/g')" || true
-if grep -q "✅ 'LOCAL-FIRST' principle found" <<< "$output"; then
-    echo "  ✅ Script handles minor modifications to principles correctly"
-else
-    echo "  ❌ Script should still find LOCAL-FIRST with extra text"
-    echo "  Output: $output"
-    exit 1
-fi
+expect_validation_output 's/LOCAL-FIRST ·/LOCAL-FIRST · modified/g' \
+    "Script handles minor modifications to principles correctly" "✅ 'LOCAL-FIRST' principle found"
 
 # Test 27: Script validates that all checks run even if one fails
 echo ""
@@ -387,34 +443,25 @@ echo "Test 28: Link check failure is properly captured (no silent exit)"
 # Create stub npx that fails - verify the script continues and reports failure
 new_temp_dir
 STUB_BIN="$LAST_TEMP_DIR"
-cat > "$STUB_BIN/npx" <<'EOF'
-#!/usr/bin/env bash
-# Stub for markdown-link-check: simulate network error
-echo "Network error occurred"
-exit 124
-EOF
-chmod +x "$STUB_BIN/npx"
-new_temp_dir
+make_npx_stub "$STUB_BIN" $'echo "Network error occurred"\nexit 124'
+new_validator_dir_with_readme
 LINK_TMP_DIR="$LAST_TEMP_DIR"
-cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$LINK_TMP_DIR/"
-# The script should capture failure and report it, not silently exit
-output="$(PATH="$STUB_BIN:$PATH" bash "$LINK_TMP_DIR/validate-readme.sh" 2>&1)" || true
+run_validator "$LINK_TMP_DIR" "$STUB_BIN"
 # Should see the link check failure reported
-if grep -q "Link validation failed" <<< "$output"; then
+if grep -q "Link validation failed" <<< "$RUN_OUTPUT"; then
     echo "  ✅ Link check failure properly captured and reported"
 else
     echo "  ❌ Link check failure not properly captured"
-    echo "  Output: $output"
+    echo "  Output: $RUN_OUTPUT"
     exit 1
 fi
 
 # Test 29: Script handles README with only theme colors (no content principles)
 echo ""
 echo "Test 29: Script reports missing content principles when only theme colors present"
-new_temp_dir
+new_validator_dir
 TMP_DIR="$LAST_TEMP_DIR"
-# Copy validate-readme.sh and create test README in temp dir
-cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
+# Create a test README in the temp dir
 cat > "$TMP_DIR/README.md" <<'EOF'
 # Test README
 [![Badges](https://img.shields.io/badge/stats-00ff88?style=flat-square&labelColor=050a08)]
@@ -423,37 +470,32 @@ cat > "$TMP_DIR/README.md" <<'EOF'
   <img src="test.svg" alt="Test" />
 </p>
 EOF
-MISSING_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+run_validator "$TMP_DIR" "$HERMETIC_STUB"
 # This should fail since the test README has theme colors but missing content principles
-if grep -q "❌ 'CYBER-DECK' tagline not found" <<< "$MISSING_OUTPUT" \
-   && grep -q "❌ 'LOCAL-FIRST' principle not found" <<< "$MISSING_OUTPUT" \
-   && grep -q "❌ 'NO CLOUD' principle not found" <<< "$MISSING_OUTPUT" \
-   && grep -q "❌ 'NO TELEMETRY' principle not found" <<< "$MISSING_OUTPUT"; then
+if grep -q "❌ 'CYBER-DECK' tagline not found" <<< "$RUN_OUTPUT" \
+   && grep -q "❌ 'LOCAL-FIRST' principle not found" <<< "$RUN_OUTPUT" \
+   && grep -q "❌ 'NO CLOUD' principle not found" <<< "$RUN_OUTPUT" \
+   && grep -q "❌ 'NO TELEMETRY' principle not found" <<< "$RUN_OUTPUT"; then
     echo "  ✅ Script correctly reports missing content principles"
 else
     echo "  ❌ Script should report missing content principles"
-    echo "  Output: $MISSING_OUTPUT"
+    echo "  Output: $RUN_OUTPUT"
     exit 1
 fi
 
 # Test 30: grep_check function uses proper quoting for patterns with special chars
 echo ""
 echo "Test 30: Script handles special regex characters in patterns"
-if grep -q "set -euo pipefail" "$SCRIPT_DIR/validate-readme.sh"; then
-    echo "  ✅ Script contains strict mode setting"
-else
-    echo "  ❌ Script should have strict mode"
-    exit 1
-fi
+assert_file_contains "Script contains strict mode setting" \
+    "$SCRIPT_DIR/validate-readme.sh" "set -euo pipefail"
 
 # Test 30b: grep_check uses fixed-string matching (not regex)
 # Verify that patterns with regex special chars are treated as literals
 echo ""
 echo "Test 30b: grep_check uses fixed-string matching"
 # Create a temp README with regex-special content
-new_temp_dir
+new_validator_dir
 TMP_DIR="$LAST_TEMP_DIR"
-cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
 cat > "$TMP_DIR/README.md" <<'EOF'
 # Test
 [test[abc]] some text
@@ -461,39 +503,27 @@ EOF
 # Run validate-readme.sh in temp dir - it should still pass (the pattern "LOCAL-FIRST ·"
 # won't be found, but the script shouldn't crash; however, we test the grep_check
 # function directly by checking the script contains -qF)
-OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
+run_validator "$TMP_DIR" "$HERMETIC_STUB"
 # The script should not crash due to regex interpretation issues
-if grep -q "=== ZeroDevLLC README Validation ===" <<< "$OUTPUT"; then
+if grep -q "=== ZeroDevLLC README Validation ===" <<< "$RUN_OUTPUT"; then
     echo "  ✅ Script handles patterns without regex crashes"
 else
     echo "  ❌ Script failed unexpectedly"
-    echo "  Output: $OUTPUT"
+    echo "  Output: $RUN_OUTPUT"
     exit 1
 fi
 
 # Test 31: Script correctly detects missing NO CLOUD principle when pattern is modified
 echo ""
 echo "Test 31: Script detects modified NO CLOUD pattern"
-output="$(run_validation_with_readme 's/NO CLOUD ·/NO CLOUD-REMOVED ·/g')" || true
-if grep -q "❌ 'NO CLOUD' principle not found" <<< "$output"; then
-    echo "  ✅ Script correctly detects modified NO CLOUD pattern"
-else
-    echo "  ❌ Script should detect modified NO CLOUD pattern"
-    echo "  Output: $output"
-    exit 1
-fi
+expect_validation_output 's/NO CLOUD ·/NO CLOUD-REMOVED ·/g' \
+    "Script correctly detects modified NO CLOUD pattern" "❌ 'NO CLOUD' principle not found"
 
 # Test 32: Script correctly detects missing NO TELEMETRY when pattern is modified
 echo ""
 echo "Test 32: Script detects modified NO TELEMETRY pattern"
-output="$(run_validation_with_readme 's/NO TELEMETRY/NO-TELEMETRY-REMOVED/g')" || true
-if grep -q "❌ 'NO TELEMETRY' principle not found" <<< "$output"; then
-    echo "  ✅ Script correctly detects modified NO TELEMETRY pattern"
-else
-    echo "  ❌ Script should detect modified NO TELEMETRY pattern"
-    echo "  Output: $output"
-    exit 1
-fi
+expect_validation_output 's/NO TELEMETRY/NO-TELEMETRY-REMOVED/g' \
+    "Script correctly detects modified NO TELEMETRY pattern" "❌ 'NO TELEMETRY' principle not found"
 
 # Test 33: Script correctly handles missing ALL theme colors
 echo ""
@@ -512,18 +542,16 @@ fi
 # Test 34: Script handles empty README file
 echo ""
 echo "Test 34: Script validates empty README file"
-new_temp_dir
+new_validator_dir
 TMP_DIR="$LAST_TEMP_DIR"
-cp "$SCRIPT_DIR/validate-readme.sh" "$TMP_DIR/"
-cat > "$TMP_DIR/README.md" <<'EOF'
-EOF
-EMPTY_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" 2>&1)" || true
-if grep -q "❌ 'CYBER-DECK' tagline not found" <<< "$EMPTY_OUTPUT" \
-   && grep -q "❌ 'LOCAL-FIRST' principle not found" <<< "$EMPTY_OUTPUT"; then
+: > "$TMP_DIR/README.md"
+run_validator "$TMP_DIR" "$HERMETIC_STUB"
+if grep -q "❌ 'CYBER-DECK' tagline not found" <<< "$RUN_OUTPUT" \
+   && grep -q "❌ 'LOCAL-FIRST' principle not found" <<< "$RUN_OUTPUT"; then
     echo "  ✅ Script correctly reports missing content in empty README"
 else
     echo "  ❌ Script should report missing content in empty README"
-    echo "  Output: $EMPTY_OUTPUT"
+    echo "  Output: $RUN_OUTPUT"
     exit 1
 fi
 
@@ -544,12 +572,7 @@ fi
 # Test 36: .env.example file exists for local-first pattern
 echo ""
 echo "Test 36: .env.example file exists for environment variable pattern"
-if [ -f "$SCRIPT_DIR/.env.example" ]; then
-    echo "  ✅ .env.example file exists"
-else
-    echo "  ❌ .env.example file not found"
-    exit 1
-fi
+assert_file_exists ".env.example file exists" "$SCRIPT_DIR/.env.example"
 
 # Test 37: .gitignore follows local-first pattern (ignores .env, not .env.example)
 echo ""
@@ -564,12 +587,7 @@ fi
 # Test 38: .editorconfig file exists for consistent formatting
 echo ""
 echo "Test 38: .editorconfig file exists for consistent formatting"
-if [ -f "$SCRIPT_DIR/.editorconfig" ]; then
-    echo "  ✅ .editorconfig file exists"
-else
-    echo "  ❌ .editorconfig file not found"
-    exit 1
-fi
+assert_file_exists ".editorconfig file exists" "$SCRIPT_DIR/.editorconfig"
 
 # Test 39: NO_COLOR=1 disables colored output (no ANSI escape codes)
 echo ""
@@ -613,15 +631,9 @@ echo "Test 42: LINK_CHECK_TIMEOUT aborts a hung link check"
 if command -v timeout &> /dev/null; then
     new_temp_dir
     SLOW_STUB="$LAST_TEMP_DIR"
-    cat > "$SLOW_STUB/npx" <<'EOF'
-#!/usr/bin/env bash
-# Stub for markdown-link-check: simulate a hung network request
-sleep 30
-EOF
-    chmod +x "$SLOW_STUB/npx"
-    new_temp_dir
+    make_npx_stub "$SLOW_STUB" "sleep 30"
+    new_validator_dir_with_readme
     SLOW_TMP_DIR="$LAST_TEMP_DIR"
-    cp "$SCRIPT_DIR/validate-readme.sh" "$SCRIPT_DIR/README.md" "$SLOW_TMP_DIR/"
     SLOW_STATUS=0
     SLOW_START="$(date +%s)"
     SLOW_OUTPUT="$(LINK_CHECK_TIMEOUT=2 PATH="$SLOW_STUB:$PATH" bash "$SLOW_TMP_DIR/validate-readme.sh" 2>&1)" || SLOW_STATUS=$?
