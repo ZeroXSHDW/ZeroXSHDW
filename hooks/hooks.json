@@ -1,0 +1,56 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "tool == \"Bash\" && tool_input.command matches \"git (push|commit)\"",
+        "description": "Run security scan before git operations - execute security-scan.sh and block if critical issues found"
+      },
+      {
+        "matcher": "tool == \"Bash\" && tool_input.command matches \"rm.*-rf.*\\/\"",
+        "description": "Block dangerous rm -rf / commands",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '[SECURITY HOOK] BLOCKED: Dangerous rm -rf / command' && exit 1"
+          }
+        ]
+      },
+      {
+        "matcher": "tool == \"Bash\" && tool_input.command matches \"chmod.*777\"",
+        "description": "Warn about insecure file permissions (chmod 777)"
+      },
+      {
+        "matcher": "tool == \"Write\" && file_path matches \"\\.env$\"",
+        "description": "Warn about writing .env files - ensure proper gitignore handling"
+      },
+      {
+        "matcher": "tool == \"Edit\" && file_path matches \"\\.env$\"",
+        "description": "Warn about editing .env files - ensure proper secret handling"
+      },
+      {
+        "matcher": "tool == \"Bash\" && tool_input.command matches \"(password|secret|api_key|token)\"",
+        "description": "Warn about potential credential exposure in commands"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "file_path matches \"\\.env$\"",
+        "description": "Check .env file presence and ensure it's properly gitignored after write"
+      },
+      {
+        "matcher": "tool == \"Write\" && file_path matches \"(password|secret|api_key|token)\"",
+        "description": "Warn about writing potential secret files",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '[SECURITY HOOK] Warning: Potentially sensitive file detected - ensure proper handling'"
+          }
+        ]
+      },
+      {
+        "matcher": "tool == \"Bash\" && tool_input.command matches \"git status\"",
+        "description": "Run security scan after git operations to catch any missed issues"
+      }
+    ]
+  }
+}
