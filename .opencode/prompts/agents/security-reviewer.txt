@@ -93,16 +93,17 @@ For each category, check:
 ### 1. Hardcoded Secrets (CRITICAL)
 
 ```javascript
-// BAD: Hardcoded secrets
-const apiKey = "sk-proj-xxxxx"
-const password = "admin123"
+// BAD: Hardcoded secrets example - NEVER do this in production
+apiKey = "sk-proj-xxxxx";  // ← This is WRONG!
 
 // GOOD: Environment variables
-const apiKey = process.env.OPENAI_API_KEY
+const apiKey = process.env.OPENAI_API_KEY;
 if (!apiKey) {
-  throw new Error('OPENAI_API_KEY not configured')
+  throw new Error('OPENAI_API_KEY not configured');
 }
 ```
+
+**Never hardcode credentials in source code.** Always use environment variables or a secrets manager.
 
 ### 2. SQL Injection (CRITICAL)
 
