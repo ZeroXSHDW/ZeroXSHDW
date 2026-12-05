@@ -20,7 +20,8 @@ section() { echo ""; echo "=== $1 ==="; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
-readonly REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || echo "$SCRIPT_DIR")"
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || echo "$SCRIPT_DIR")"
+readonly REPO_ROOT
 readonly README_PATH="${SCRIPT_DIR}/README.md"
 
 # Helper: check if a path is tracked in git
@@ -28,7 +29,7 @@ readonly README_PATH="${SCRIPT_DIR}/README.md"
 is_git_tracked() {
     local path="$1"
     # Check if the path is tracked by looking at ls-files output
-    git -C "$REPO_ROOT" ls-files "$path" 2>/dev/null | grep -q "^$path$"
+    grep -q "^${path}$" <<< "$(git -C "$REPO_ROOT" ls-files "$path" 2>/dev/null || echo "")"
 }
 
 # =============================================================================
@@ -125,7 +126,7 @@ check_ci_security() {
         # Check for workflow_dispatch with branch restrictions
         if grep -q "workflow_dispatch:" "$ci_file" 2>/dev/null; then
             local has_restrictions=0
-            if grep -A 3 "workflow_dispatch:" "$ci_file" 2>/dev/null | grep -q "branches:"; then
+            if grep -q "branches:" <<< "$(grep -A 3 "workflow_dispatch:" "$ci_file" 2>/dev/null)"; then
                 has_restrictions=1
             fi
             if [ "$has_restrictions" -eq 1 ]; then
@@ -271,16 +272,16 @@ check_git_commits() {
 
     # Simple keyword check for common secret patterns in commit messages
     local commit_has_secret=0
-    if echo "$latest_commit" | grep -qi 'password'; then
+    if grep -qi 'password' <<< "$latest_commit"; then
         commit_has_secret=1
     fi
-    if echo "$latest_commit" | grep -qi '^[[:space:]]*token'; then
+    if grep -qi '^[[:space:]]*token' <<< "$latest_commit"; then
         commit_has_secret=1
     fi
-    if echo "$latest_commit" | grep -qi '^[[:space:]]*secret'; then
+    if grep -qi '^[[:space:]]*secret' <<< "$latest_commit"; then
         commit_has_secret=1
     fi
-    if echo "$latest_commit" | grep -qi 'apikey'; then
+    if grep -qi 'apikey' <<< "$latest_commit"; then
         commit_has_secret=1
     fi
     if [ "$commit_has_secret" -eq 1 ]; then
