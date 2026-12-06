@@ -8,6 +8,7 @@
 import { tool, type ToolDefinition } from "./tool.ts"
 import * as path from "path"
 import * as fs from "fs"
+import { detectPackageManager } from "../plugins/lib/ecc-runtime-support.ts"
 
 interface DependencyInfo {
   name: string
@@ -94,14 +95,6 @@ const dependencyAnalyzerTool: ToolDefinition = tool({
 })
 
 export default dependencyAnalyzerTool
-
-function detectPackageManager(cwd: string): string {
-  if (fs.existsSync(path.join(cwd, "bun.lockb"))) return "bun"
-  if (fs.existsSync(path.join(cwd, "pnpm-lock.yaml"))) return "pnpm"
-  if (fs.existsSync(path.join(cwd, "yarn.lock"))) return "yarn"
-  if (fs.existsSync(path.join(cwd, "package-lock.json"))) return "npm"
-  return "npm"
-}
 
 async function analyzeDependencies(
   cwd: string,

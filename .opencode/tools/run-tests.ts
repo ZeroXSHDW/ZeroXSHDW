@@ -8,6 +8,7 @@
 import { tool, type ToolDefinition } from "./tool.ts"
 import * as path from "path"
 import * as fs from "fs"
+import { detectPackageManager } from "../plugins/lib/ecc-runtime-support.ts"
 
 const runTestsTool: ToolDefinition = tool({
   description:
@@ -35,7 +36,7 @@ const runTestsTool: ToolDefinition = tool({
     const cwd = context.worktree || context.directory
 
     // Detect package manager
-    const packageManager = await detectPackageManager(cwd)
+    const packageManager = detectPackageManager(cwd)
 
     // Detect test framework
     const testFramework = await detectTestFramework(cwd)
@@ -98,23 +99,6 @@ const runTestsTool: ToolDefinition = tool({
 })
 
 export default runTestsTool
-
-async function detectPackageManager(cwd: string): Promise<string> {
-  const lockFiles: Record<string, string> = {
-    "bun.lockb": "bun",
-    "pnpm-lock.yaml": "pnpm",
-    "yarn.lock": "yarn",
-    "package-lock.json": "npm",
-  }
-
-  for (const [lockFile, pm] of Object.entries(lockFiles)) {
-    if (fs.existsSync(path.join(cwd, lockFile))) {
-      return pm
-    }
-  }
-
-  return "npm"
-}
 
 async function detectTestFramework(cwd: string): Promise<string> {
   const packageJsonPath = path.join(cwd, "package.json")

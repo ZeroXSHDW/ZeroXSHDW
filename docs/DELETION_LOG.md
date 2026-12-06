@@ -126,3 +126,34 @@ The following files were added after the 2026-12-05 refactor session and need re
 - **Lines of code removed**: 0
 - **Build status**: PASSES ✅
 - **Security**: No new issues detected
+
+## [2026-12-06] Refactor Clean Session (Consolidation)
+
+### Consolidation Action Completed
+
+**Duplicate `detectPackageManager` functions consolidated** ✅
+
+- **Before**: Two identical implementations in:
+  - `.opencode/tools/dependency-analyzer.ts` (lines 98-104)
+  - `.opencode/tools/run-tests.ts` (lines 102-117)
+
+- **Action**: Extracted shared `detectPackageManager(cwd: string): string` function to `.opencode/plugins/lib/ecc-runtime-support.ts` (lines 210-225)
+
+- **Files Modified**:
+  1. `.opencode/plugins/lib/ecc-runtime-support.ts` - Added shared function (21 lines)
+  2. `.opencode/tools/dependency-analyzer.ts` - Removed duplicate, added import (net -7 lines)
+  3. `.opencode/tools/run-tests.ts` - Removed duplicate, added import, fixed sync call (net -18 lines)
+
+- **Lines of duplicate code removed**: ~25 lines across two files
+
+- **Verification**:
+  - `npm run build` - PASSES ✅
+  - Build output: `.opencode/dist/` directory generated successfully
+  - Both tools now use single shared implementation
+
+### Summary of Consolidation Session
+
+- **Duplicate functions consolidated**: 1 (`detectPackageManager`)
+- **Files modified**: 3
+- **Lines of duplicate code eliminated**: ~25
+- **Build status**: PASSES ✅

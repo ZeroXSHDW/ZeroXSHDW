@@ -204,6 +204,27 @@ export async function countConsoleLogs(filePath: string): Promise<number> {
 }
 
 /**
+ * Detect the package manager by looking for lock files.
+ * Returns the first detected package manager, or "npm" as default.
+ */
+export function detectPackageManager(cwd: string): string {
+  const lockFiles: Record<string, string> = {
+    "bun.lockb": "bun",
+    "pnpm-lock.yaml": "pnpm",
+    "yarn.lock": "yarn",
+    "package-lock.json": "npm",
+  }
+
+  for (const [lockFile, pm] of Object.entries(lockFiles)) {
+    if (fs.existsSync(path.join(cwd, lockFile))) {
+      return pm
+    }
+  }
+
+  return "npm"
+}
+
+/**
  * The custom tool definitions V1 exposed through `plugin.tool` and V2 exposes
  * through ctx.tool.transform. Loaded lazily and cached per name: this file is
  * OpenCode's startup entry point, and a static top-level import of a missing
