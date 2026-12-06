@@ -14,7 +14,12 @@ function toRelative(p: string): string {
   const normalized = path.normalize(p)
   if (path.isAbsolute(normalized) && worktreeRoot) {
     const rel = path.relative(worktreeRoot, normalized)
-    return rel.startsWith("..") ? normalized : rel
+    // Ensure the relative path doesn't escape the worktree
+    if (rel.startsWith("..")) {
+      // Path escapes worktree - return empty string to indicate invalid path
+      return ""
+    }
+    return rel
   }
   return normalized
 }
