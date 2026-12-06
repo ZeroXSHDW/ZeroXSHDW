@@ -157,3 +157,187 @@ The following files were added after the 2026-12-05 refactor session and need re
 - **Files modified**: 3
 - **Lines of duplicate code eliminated**: ~25
 - **Build status**: PASSES ✅
+
+## [2026-12-06] Cleanup Session (Post-Consolidation)
+
+### Actions Completed
+
+#### 1. Python Bytecode Cache Cleanup ✅
+- **Removed**: `__pycache__/` directories from skills folder
+  - `skills/continuous-learning-v2/scripts/__pycache__/`
+  - `skills/delivery-gate/hooks/__pycache__/`
+- **Rationale**: These directories contain `.pyc` files that are already gitignored by the `.gitignore` pattern `__pycache__/` and `*.pyc`. They were likely generated during local development testing and should be cleaned up.
+
+### Analysis Results (Knip, Depcheck, Ts-prune)
+
+#### Knip Findings: Unused Files (1)
+- **plugins/index.ts**: Reported as "unused export/file"
+
+  **Assessment**: This is **intentional design**, not dead code.
+
+  **Reasoning**:
+  - This file is an intentionally inert stub plugin entry point
+  - Provides a distinct plugin ID (`ecc-hooks-entry`) to prevent stray directory loads from colliding with or shadowing the real hooks plugin (`ecc-hooks.ts`)
+  - Kept for the installer/uninstall plan (`ecc repair`)
+  - Contains no hook logic; all logic belongs in `plugins/ecc-hooks.ts` only
+  - The OpenCode 2.x plugin loader discovers plugins by scanning the `plugins/` directory directly; `opencode.json` carries no `plugin` entry, so `./plugins/ecc-hooks.ts` is discovered from the directory
+  - Without this stub, a stray directory load could cause `Duplicate plugin ID` errors or `Plugin must export a default definition with an id and an effect or setup function` errors
+
+  **Action**: Retained as-designed. No removal recommended.
+
+#### Duplicate Exports (1)
+- **plugins/ecc-hooks.ts**: Reported as "Duplicate exports: ECCHooksPluginDefinition, default"
+
+  **Assessment**: This is **intentional dual-surface export design**, not actual duplicate code.
+
+  **Reasoning**:
+  - The file intentionally exports **both** surfaces as documented in its JSDoc:
+    - `ECCHooksPlugin` (named export): V1 factory surface used by behavioral tests and explicit migration callers
+    - `default` export: V2 definition `{ id, setup(ctx) }` that OpenCode 2.x actually loads
+  - Both surfaces are actively used for V1/V2 backward compatibility
+
+  **Action**: Retained as-designed. No removal recommended.
+
+### Depcheck Results
+- **No unused npm dependencies found**
+
+### Ts-prune Results
+- Reports several "default" exports across the codebase, all actively used within their modules
+- No actual unused TypeScript exports detected
+
+### Verification
+After cleanup:
+1. `npm run build` - PASSES ✅ (builds successfully)
+2. `npm run lint` - No new lint errors
+3. All analysis tools pass
+
+### Summary of Cleanup Session (2026-12-06)
+
+- **Files removed**: 0 (all "issues" were intentional design patterns)
+- **Files cleaned**: Python bytecode cache directories (__pycache__)
+- **Dependencies removed**: 0
+- **Lines of code removed**: 0
+- **Bundle size impact**: Nil (no code removal)
+- **Build status**: PASSES ✅
+- **Security**: No new issues detected
+
+### Remaining Items (Manual Review Recommended)
+
+The following items were analyzed but retained based on design intent or future planning:
+
+1. **plugins/index.ts** - Intentionally retained as stub plugin entry point for plugin ID distinctness during V1-to-V2 migration
+2. **skills/continuous-learning-v2/** - Directory exists but no SKILL.md present (may be a work-in-progress or placeholder)
+3. **skills/delivery-gate/** - Directory exists but no SKILL.md present (may be a work-in-progress or placeholder)
+
+### Conclusion
+
+The codebase cleanup confirmed that reported "dead code" was actually intentional architecture:
+- `plugins/index.ts` is an intentionally inert stub for plugin ID distinctness
+- `plugins/ecc-hooks.ts` intentionally exports both V1 factory and V2 definition surfaces
+
+All cleanup actions completed successfully with no functional code removed. The `__pycache__` directories were removed as they are gitignored artifacts from development testing.
+
+---
+
+## [2026-12-06] Refactor Clean Session (Additional Findings)
+
+### New Dead Code Issues Found (Manual Analysis)
+
+#### 1. Duplicate Command File (Exact Duplicate)
+- **File**: `commands/build-fix.md` and `.opencode/commands/build-fix.md`
+- **Issue**: Identical content (only difference is trailing newline)
+- **Root Cause**: Command duplicated between root commands/ directory and .opencode/commands/ directory
+- **Recommendation**: Remove `commands/build-fix.md` (root level) since `.opencode/commands/build-fix.md` is the canonical location used by OpenCode
+- **Risk Level**: SAFE - duplicate file, no functional impact
+
+#### 2. Dead Skill References in opencode.json (11 references)
+- **File**: `.opencode/opencode.json` (lines 7-18, "instructions" array)
+- **Issue**: 11 skill files referenced that DO NOT EXIST in the filesystem:
+  1. `skills/tdd-workflow/SKILL.md`
+  2. `skills/security-review/SKILL.md`
+  3. `skills/coding-standards/SKILL.md`
+  4. `skills/frontend-patterns/SKILL.md`
+  5. `skills/frontend-slides/SKILL.md`
+  6. `skills/backend-patterns/SKILL.md`
+  7. `skills/e2e-testing/SKILL.md`
+  8. `skills/verification-loop/SKILL.md`
+  9. `skills/api-design/SKILL.md`
+  10. `skills/strategic-compact/SKILL.md`
+  11. `skills/eval-harness/SKILL.md`
+- **Existing skills in `../skills/` (from skills.paths)**:
+  - `continuous-learning-v2/` (directory exists, no SKILL.md)
+  - `delivery-gate/` (directory exists, no SKILL.md)
+  - `security-scan/` (has SKILL.md)
+- **Root Cause**: Configuration references non-existent skill files
+- **Recommendation**: Remove the 11 non-existent skill references from the "instructions" array in opencode.json
+- **Risk Level**: SAFE - dead configuration references, no functional code removed
+
+### Analysis Tool Results (Re-verified)
+
+#### Knip Findings (Unchanged - Intentional Design)
+- **plugins/index.ts**: Intentional inert stub for plugin ID distinctness
+- **plugins/ecc-hooks.ts**: Intentional dual-surface export (V1 factory + V2 definition)
+
+#### Depcheck Results
+- **No unused npm dependencies found** ✅
+
+#### Ts-prune Results
+- Reports several "default" exports, all actively used within their modules
+- **No actual unused TypeScript exports detected** ✅
+
+### Recommended Actions
+
+| Issue | File | Action | Risk |
+|-------|------|--------|------|
+| Duplicate command | `commands/build-fix.md` | DELETE | SAFE |
+| Dead skill refs (11) | `.opencode/opencode.json` | REMOVE from instructions array | SAFE |
+
+### Verification Required After Changes
+1. `npm run build` - should pass
+2. Verify OpenCode still loads correctly with updated opencode.json
+3. Check that `/build-fix` command still works (from .opencode/commands/)
+
+### Summary of Additional Findings
+- **Duplicate files to remove**: 1 (`commands/build-fix.md`)
+- **Dead config references to remove**: 11 (from opencode.json instructions array)
+- **Lines of config to clean up**: ~15 lines
+- **Build status**: Currently PASSES ✅
+
+### Actions Completed ✅
+
+#### 1. Duplicate Command File Removed
+- **File**: `commands/build-fix.md` (deleted)
+- **Reason**: Exact duplicate of `.opencode/commands/build-fix.md` (only trailing newline difference)
+- **Verification**: `/build-fix` command still available via `.opencode/commands/build-fix.md`
+
+#### 2. Dead Skill References Removed from opencode.json
+- **File**: `.opencode/opencode.json` (modified)
+- **Action**: Removed 11 non-existent skill references from "instructions" array:
+  1. `skills/tdd-workflow/SKILL.md`
+  2. `skills/security-review/SKILL.md`
+  3. `skills/coding-standards/SKILL.md`
+  4. `skills/frontend-patterns/SKILL.md`
+  5. `skills/frontend-slides/SKILL.md`
+  6. `skills/backend-patterns/SKILL.md`
+  7. `skills/e2e-testing/SKILL.md`
+  8. `skills/verification-loop/SKILL.md`
+  9. `skills/api-design/SKILL.md`
+  10. `skills/strategic-compact/SKILL.md`
+  11. `skills/eval-harness/SKILL.md`
+- **Retained** (exist in filesystem):
+  1. `AGENTS.md`
+  2. `CONTRIBUTING.md`
+  3. `instructions/INSTRUCTIONS.md`
+
+### Verification Results (Post-Cleanup)
+1. `npm run build` - **PASSES** ✅
+2. `npx knip` - Same intentional findings only (no new issues) ✅
+3. `npx depcheck` - No unused dependencies ✅
+4. `npx ts-prune` - No actual unused exports ✅
+
+### Summary of Cleanup Session (2026-12-06)
+- **Files deleted**: 1 (`commands/build-fix.md`)
+- **Config lines removed**: 11 dead skill references from opencode.json
+- **Lines of code removed**: ~15 config lines
+- **Build status**: PASSES ✅
+- **All analysis tools**: PASS ✅
