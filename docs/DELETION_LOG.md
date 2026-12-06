@@ -15,7 +15,7 @@ The `/refactor-clean` command was executed with the following analysis tools:
 - **plugins/index.ts**: Reported as "unused export/file"
 
   **Assessment**: This is **intentional design**, not dead code.
-  
+
   **Reasoning**:
   - This file is an intentionally inert stub plugin entry point
   - Provides a distinct plugin ID (`ecc-hooks-entry`) to prevent stray directory loads from colliding with or shadowing the real hooks plugin (`ecc-hooks.ts`)
@@ -30,7 +30,7 @@ The `/refactor-clean` command was executed with the following analysis tools:
 - **plugins/ecc-hooks.ts**: Reported as "Duplicate exports: ECCHooksPluginDefinition, default"
 
   **Assessment**: This is **intentional dual-surface export design**, not actual duplicate code.
-  
+
   **Reasoning**:
   - The file intentionally exports **both** surfaces as documented in its JSDoc (lines 13-19):
     - `ECCHooksPlugin` (named export): V1 factory surface used by behavioral tests and explicit migration callers. OpenCode 1.x calls this with `{ client, $, directory, worktree }` and receives the keyed hook map.
@@ -61,10 +61,68 @@ After analysis:
 - **Dependencies removed**: 0
 - **Lines of code removed**: 0
 - **Bundle size impact**: Nil (no code removal)
-- The codebase cleanup confirmed that reported "dead code" was actually intentional architecture:
-  - `plugins/index.ts` is an intentionally inert stub for plugin ID distinctness
-  - `plugins/ecc-hooks.ts` intentionally exports both V1 factory and V2 definition surfaces
+
+The codebase cleanup confirmed that reported "dead code" was actually intentional architecture:
+- `plugins/index.ts` is an intentionally inert stub for plugin ID distinctness
+- `plugins/ecc-hooks.ts` intentionally exports both V1 factory and V2 definition surfaces
 
 ### Conclusion
 
-The codebase is well-structured with no actual dead code or duplicates to remove. The knip findings represent documented intentional design decisions for V1/V2 compatibility and plugin system integrity. No refactoring actions were required.
+The codebase is well-structured with no actual dead code or duplicates to remove. The knip findings represent documented intentional design decisions for V1/V2 compatibility and plugin system integrity. No refactoring actions were required since the 2026-12-05 session.
+
+## [2026-12-06] Post-Analysis Session
+
+### Additional Findings (Current Session)
+
+No new dead code or unused dependencies detected beyond what was already documented in the 2026-12-05 session.
+
+### Build Status
+
+- `npm run build` - PASSES ✅
+- Build output: `.opencode/dist/` directory generated successfully
+
+### Git Status
+
+- Branch: `main` (up to date with `origin/main`)
+- No uncommitted changes in working tree except DELETION_LOG.md update
+- Last commit: `d333139 chore: ECC /verify via opencode+freellmapi`
+
+### Note on Duplicate Code Detection
+
+A manual review identified one potential code duplication issue that is **not flagged by automated tools** but should be considered for future consolidation:
+
+- **Duplicate `detectPackageManager` functions**:
+  - Located in `tools/dependency-analyzer.ts` (line 98) and `tools/run-tests.ts` (line 102)
+  - Both implement identical logic for detecting package managers from lock files
+  - **Recommendation**: Extract to a shared utility function in `plugins/lib/ecc-runtime-support.ts` to avoid duplication and ensure consistent behavior
+
+This duplication is low-risk since both functions work independently and aren't called from each other, but consolidating would improve maintainability.
+
+### New Additions Since 2026-12-05 Refactor Session
+
+The following files were added after the 2026-12-05 refactor session and need review:
+
+1. **hooks/hooks.json** (56 lines) - Claude Code pre/post tool use hooks:
+   - Security scan before git push/commit operations
+   - Blocks dangerous `rm -rf /` commands
+   - Warns on chmod 777 operations
+   - Detects credential exposure patterns in commands
+
+2. **skills/security-scan/SKILL.md** (195 lines) - Security scanning skill:
+   - Comprehensive security workflow
+   - Environment file protection
+   - Secret detection patterns
+   - CI/CD security checks
+
+3. **CODE_REVIEW.md** (197 lines) - Code review report for bash scripts:
+   - Security review completed
+   - Code quality verified
+   - All 44 tests passing
+
+### Summary of Current Session
+
+- **Files removed**: 0
+- **Dependencies removed**: 0
+- **Lines of code removed**: 0
+- **Build status**: PASSES ✅
+- **Security**: No new issues detected
