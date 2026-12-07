@@ -682,6 +682,99 @@ else
     exit 1
 fi
 
+# Test 45: --json flag outputs valid JSON structure
+echo ""
+echo "Test 45: --json flag outputs valid JSON structure"
+JSON_OUTPUT="$(bash "$SCRIPT_DIR/validate-readme.sh" --json 2>/dev/null)" || JSON_STATUS=$?
+if [ "${JSON_STATUS:-0}" -eq 0 ] \
+    && echo "$JSON_OUTPUT" | python3 -c "import json,sys; d=json.load(sys.stdin); assert 'schema' in d; assert 'passed' in d; assert 'checks' in d" 2>/dev/null; then
+    echo "  ✅ --json outputs valid JSON with required keys"
+else
+    echo "  ❌ --json should output valid JSON with schema, passed, checks keys"
+    echo "  Output: $JSON_OUTPUT"
+    exit 1
+fi
+
+# Test 46: --json passed is true when all checks pass
+echo ""
+echo "Test 46: --json passed is true when all checks pass"
+JSON_PASSED="$(echo "$JSON_OUTPUT" | python3 -c "import json,sys; print(json.load(sys.stdin)['passed'])")"
+if [ "$JSON_PASSED" = "True" ]; then
+    echo "  ✅ --json passed=true when all checks pass"
+else
+    echo "  ❌ --json passed should be true (got: $JSON_PASSED)"
+    exit 1
+fi
+
+# Test 47: --json includes all check IDs
+echo ""
+echo "Test 47: --json includes all check IDs"
+CHECK_IDS="$(echo "$JSON_OUTPUT" | python3 -c "import json,sys; print(sorted([c['id'] for c in json.load(sys.stdin)['checks']]))")"
+EXPECTED_IDS="['checks/cyber_deck_tagline', 'checks/dark_background', 'checks/links', 'checks/local_first', 'checks/neon_cyan', 'checks/neon_green', 'checks/no_cloud', 'checks/no_telemetry']"
+if [ "$CHECK_IDS" = "$EXPECTED_IDS" ]; then
+    echo "  ✅ --json includes all expected check IDs"
+else
+    echo "  ❌ --json missing or wrong check IDs"
+    echo "  Got: $CHECK_IDS"
+    exit 1
+fi
+
+# Test 48: --json has valid check objects with id, description, status
+echo ""
+echo "Test 48: --json check objects have id, description, status"
+VALIDATE_CHECKS="$(echo "$JSON_OUTPUT" | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+for check in data['checks']:
+    assert 'id' in check, 'missing id'
+    assert 'description' in check, 'missing description'
+    assert 'status' in check, 'missing status'
+    assert check['status'] in [True, False], 'invalid status value'
+print('OK')
+" 2>&1)" || VALIDATE_CHECKS="FAIL"
+if [ "$VALIDATE_CHECKS" = "OK" ]; then
+    echo "  ✅ --json check objects have id, description, status"
+else
+    echo "  ❌ --json check objects missing required fields: $VALIDATE_CHECKS"
+    exit 1
+fi
+
+# Test 49: --json returns exit code 0 when all pass
+echo ""
+echo "Test 49: --json returns exit code 0 when all pass"
+JSON_EXIT=0
+bash "$SCRIPT_DIR/validate-readme.sh" --json > /dev/null 2>&1 || JSON_EXIT=$?
+if [ "$JSON_EXIT" -eq 0 ]; then
+    echo "  ✅ --json exits 0 when all checks pass"
+else
+    echo "  ❌ --json should exit 0 when all checks pass (got: $JSON_EXIT)"
+    exit 1
+fi
+
+# Test 50: --json returns exit code 1 and passed=false on failure
+echo ""
+echo "Test 50: --json returns exit code 1 and passed=false on failure"
+new_validator_dir
+TMP_DIR="$LAST_TEMP_DIR"
+cat > "$TMP_DIR/README.md" <<'EOF'
+# Test README
+[![Badges](https://img.shields.io/badge/stats-00ff88?style=flat-square&labelColor=050a08)]
+
+<p align="center">
+  <img src="test.svg" alt="Test" />
+</p>
+EOF
+JSON_FAIL_OUTPUT=""
+JSON_FAIL_STATUS=0
+JSON_FAIL_OUTPUT="$(PATH="$HERMETIC_STUB:$PATH" bash "$TMP_DIR/validate-readme.sh" --json 2>/dev/null)" || JSON_FAIL_STATUS=$?
+PASSED_VAL="$(echo "$JSON_FAIL_OUTPUT" | python3 -c "import json,sys; print(json.load(sys.stdin)['passed'])" 2>/dev/null || echo "null")"
+if [ "$JSON_FAIL_STATUS" -eq 1 ] && [ "$PASSED_VAL" = "False" ]; then
+    echo "  ✅ --json exits 1 and passed=false on failure"
+else
+    echo "  ❌ --json should exit 1 and passed=false on failure (status: $JSON_FAIL_STATUS, passed: $PASSED_VAL)"
+    exit 1
+fi
+
 echo ""
 echo "=== All tests passed ==="
 exit 0

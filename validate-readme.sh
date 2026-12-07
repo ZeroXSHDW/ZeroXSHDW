@@ -10,8 +10,9 @@
 # 3. Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)
 # 4. Markdown link integrity using markdown-link-check
 #
-# Usage: ./validate-readme.sh [--help] [--timeout SECONDS]
+# Usage: ./validate-readme.sh [--help] [--json] [--timeout SECONDS]
 #   --help      Show this help message and exit
+#   --json      Output results as machine-readable JSON
 #   --timeout   Override the LINK_CHECK_TIMEOUT (default: 180)
 # Exit codes: 0 = all checks passed, 1 = one or more checks failed
 #
@@ -21,15 +22,20 @@
 # CLI arguments
 # =============================================================================
 
-# Parse --help/--timeout before `set -euo pipefail` so argument handling works
+# Parse --help/--json/--timeout before `set -euo pipefail` so argument handling works
 # without any other setup in place.
 parse_args() {
     HELP_MODE=0
+    JSON_MODE=0
     TIMEOUT_OVERRIDE=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --help|-h)
                 HELP_MODE=1
+                shift
+                ;;
+            --json)
+                JSON_MODE=1
                 shift
                 ;;
             --timeout)
@@ -48,10 +54,11 @@ show_help() {
     cat <<'EOF'
 ZeroDevLLC README Validation Script
 
-Usage: ./validate-readme.sh [--help] [--timeout SECONDS]
+Usage: ./validate-readme.sh [--help] [--json] [--timeout SECONDS]
 
 Options:
   --help       Show this help message and exit
+  --json       Output results as machine-readable JSON
   --timeout    Override the LINK_CHECK_TIMEOUT (default: 180)
 
 This script checks:
@@ -59,6 +66,8 @@ This script checks:
   2. Cyber-deck theme colors (dark background, neon cyan, neon green)
   3. Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)
   4. Markdown link integrity using markdown-link-check
+
+Exit codes: 0 = all checks passed, 1 = one or more checks failed
 EOF
 }
 
@@ -71,6 +80,28 @@ fi
 
 # Track overall success (check() flips this on the first failed check)
 ALL_PASS=true
+
+# When in JSON mode, accumulate check results via a temp JSON file
+# This avoids quote-escaping issues when passing strings to Python
+JSON_CHECKS_FILE=""
+PASSED_COUNT=0
+FAILED_COUNT=0
+
+# Cleanup JSON temp file on exit
+cleanup_json() {
+    if [ -n "$JSON_CHECKS_FILE" ] && [ -f "$JSON_CHECKS_FILE" ]; then
+        rm -f "$JSON_CHECKS_FILE"
+    fi
+}
+trap cleanup_json EXIT
+
+# Prepare JSON storage for this run
+init_json_storage() {
+    if [ "$JSON_MODE" -eq 1 ]; then
+        JSON_CHECKS_FILE=$(mktemp)
+        echo '[]' > "$JSON_CHECKS_FILE"
+    fi
+}
 
 # Exit on error, undefined variable, or pipe failure
 set -euo pipefail
@@ -147,25 +178,55 @@ setup_colors() {
 setup_colors
 
 # Print a colored check result; failed checks flip ALL_PASS
+# In JSON mode, append JSON record instead of printing status line.
 check() {
     local status="$1"
     local message="$2"
+    local check_id="$3"
+    local extra_json="$4"
     if [ "$status" -eq 0 ]; then
-        echo -e "  ${GREEN}✅${RESET} $message"
+        if [ "$JSON_MODE" -eq 1 ]; then
+            python3 << PYEOF
+import json
+with open('$JSON_CHECKS_FILE', 'r+') as f:
+    data = json.load(f)
+    data.append({'id': '$check_id', 'description': '''$message''', 'status': True$extra_json})
+    f.seek(0)
+    json.dump(data, f)
+PYEOF
+            ((PASSED_COUNT++)) || true
+        else
+            echo -e "  ${GREEN}✅${RESET} $message"
+        fi
     else
         ALL_PASS=false
-        echo -e "  ${RED}❌${RESET} $message"
+        if [ "$JSON_MODE" -eq 1 ]; then
+            python3 << PYEOF
+import json
+with open('$JSON_CHECKS_FILE', 'r+') as f:
+    data = json.load(f)
+    data.append({'id': '$check_id', 'description': '''$message''', 'status': False$extra_json})
+    f.seek(0)
+    json.dump(data, f)
+PYEOF
+            ((FAILED_COUNT++)) || true
+        else
+            echo -e "  ${RED}❌${RESET} $message"
+        fi
     fi
 }
 
-# Print a section header
+# Print a section header (only in non-JSON mode)
 section() {
+    if [ "$JSON_MODE" -eq 1 ]; then
+        return
+    fi
     echo ""
     echo "=== $1 ==="
 }
 
 # =============================================================================
-# Content checks
+# Check implementations
 # =============================================================================
 
 # Check that PATTERN occurs in the README and report it. -F uses fixed-string
@@ -173,92 +234,149 @@ section() {
 grep_check() {
     local message="$1"
     local pattern="$2"
+    local check_id="$3"
     if grep -qF -- "$pattern" "$README_PATH"; then
-        check 0 "$message found"
+        check 0 "$message found" "$check_id" ""
     else
-        check 1 "$message not found"
+        check 1 "$message not found" "$check_id" ""
     fi
 }
 
-# Run grep_check for each PATTERN/DESCRIPTION pair passed as arguments.
+# Run grep_check for each PATTERN/DESCRIPTION/ID triple passed as arguments.
 run_grep_checks() {
-    while [ $# -gt 1 ]; do
-        grep_check "$2" "$1"
-        shift 2
+    while [ $# -gt 2 ]; do
+        grep_check "$2" "$3" "$1"
+        shift 3
     done
 }
-
-# =============================================================================
-# Link checks
-# =============================================================================
 
 # Validate markdown links using markdown-link-check via npx. Broken links are
 # counted and listed; failures are reported through check() (which sets
 # ALL_PASS=false) rather than aborting, so every check still runs under
 # `set -e`.
 validate_links() {
+    local link_output link_exit_code broken_links
+    local timeout_cmd=""
+
     if ! command -v npx &> /dev/null; then
-        echo "  ⚠️  npx not found, skipping link validation"
+        if [ "$JSON_MODE" -eq 1 ]; then
+            python3 << PYEOF
+import json
+with open('$JSON_CHECKS_FILE', 'w') as f:
+    data = json.load(f)
+    data.append({'id': 'checks/links', 'description': 'npm check skipped - npx not found', 'status': True})
+    json.dump(data, f)
+PYEOF
+            ((PASSED_COUNT++)) || true
+        else
+            echo "  ⚠️  npx not found, skipping link validation"
+        fi
         return 0
     fi
 
-    # Wrap in `timeout` when available so a hung network or npx install cannot
-    # stall CI indefinitely (macOS lacks `timeout` unless coreutils is
-    # installed). -k escalates to SIGKILL after a 5s grace period if the
-    # command ignores SIGTERM at the deadline. Kept as a word-split string
-    # (not an array) so an empty value expands to no words; expanding an empty
-    # array would error under `set -u` on bash 3.2 (macOS).
-    local timeout_cmd=""
     if command -v timeout &> /dev/null; then
         timeout_cmd="timeout -k 5 $LINK_CHECK_TIMEOUT"
     fi
 
-    # markdown-link-check exits non-zero when links are broken; capture the
-    # output and exit status without letting `set -e` abort the script first.
-    local link_output link_exit_code
-    # shellcheck disable=SC2086  # intentional: empty $timeout_cmd expands to no words
+    # Capture exit status without letting `set -e` abort the script first.
     if link_output="$($timeout_cmd npx markdown-link-check@3.15.0 "$README_PATH" 2>&1)"; then
         link_exit_code=0
     else
         link_exit_code=$?
     fi
 
-    # Count broken links; `|| true` keeps a zero count from tripping `set -e`.
-    local broken_links
     broken_links="$(printf '%s\n' "$link_output" | grep -cE "$BROKEN_LINK_PATTERN" || true)"
 
-    # A non-zero exit means broken links (or a checker failure); a zero exit
-    # with ✖ markers still counts as broken.
     if [ "$link_exit_code" -ne 0 ] || [ "$broken_links" -gt 0 ]; then
         if [ "$broken_links" -gt 0 ]; then
             local broken_list
             broken_list="$(printf '%s\n' "$link_output" | grep -E "$BROKEN_LINK_PATTERN" || true)"
-            if [ -n "$broken_list" ]; then
+            if [ "$JSON_MODE" -eq 0 ]; then
                 echo "  Broken links found:"
                 printf '%s\n' "$broken_list" | sed 's/^/    /'
             fi
         fi
-        check 1 "Link validation failed (exit code: $link_exit_code, $broken_links broken link(s) found)"
+        # Build JSON for broken links
+        local link_json=""
+        if [ "$broken_links" -gt 0 ]; then
+            link_json=", \"broken_links\": $((broken_links)), \"broken_urls\": ["
+            local first=1
+            while IFS= read -r line; do
+                url="$(echo "$line" | sed -E 's/.*([a-z]+:[^ ]+>).*/\1/')"
+                if [ -n "$url" ]; then
+                    if [ $first -eq 1 ]; then
+                        link_json="${link_json}\"$url\""
+                        first=0
+                    else
+                        link_json="${link_json}, \"$url\""
+                    fi
+                fi
+            done <<< "$broken_list"
+            link_json="${link_json}]"
+        fi
+        check 1 "Link validation failed (exit code: $link_exit_code, $broken_links broken link(s) found)" "checks/links" "$link_json"
     else
-        check 0 "All links are valid"
+        check 0 "All links are valid" "checks/links" ""
     fi
+}
+
+# =============================================================================
+# JSON output helper
+# =============================================================================
+
+output_json() {
+    python3 <<EOF
+import json
+with open('$JSON_CHECKS_FILE', 'r') as f:
+    checks = json.load(f)
+passed_bool = True if '$ALL_PASS' == 'true' else False
+data = {
+    "schema": "https://example.com/validation/v1",
+    "passed": passed_bool,
+    "checks": checks,
+    "summary": {
+        "total": $((PASSED_COUNT + FAILED_COUNT)),
+        "passed": $PASSED_COUNT,
+        "failed": $FAILED_COUNT
+    }
+}
+print(json.dumps(data, indent=2))
+EOF
 }
 
 # =============================================================================
 # Run
 # =============================================================================
 
-echo "=== ZeroDevLLC README Validation ==="
+echo "=== ZeroDevLLC README Validation ===" >&2
 
 if [ ! -f "$README_PATH" ]; then
+    if [ "$JSON_MODE" -eq 1 ]; then
+        echo '{"schema":"https://example.com/validation/v1","passed":false,"checks":[],"summary":{"total":0,"passed":0,"failed":1}}'
+        echo "❌ README.md not found at $README_PATH" >&2
+        exit 1
+    fi
     echo "❌ README.md not found at $README_PATH"
     exit 1
 fi
-echo -e "${GREEN}✅${RESET} README.md present"
+
+# Initialize JSON storage (must happen before checks start)
+init_json_storage
+
+if [ "$JSON_MODE" -eq 0 ]; then
+    echo -e "${GREEN}✅${RESET} README.md present"
+fi
 
 section "Theme checks:"
-run_grep_checks "${THEME_COLORS[@]}"
-run_grep_checks "${PRINCIPLES[@]}"
+run_grep_checks "checks/dark_background" "Dark background" "050a08"
+run_grep_checks "checks/neon_cyan" "Neon cyan" "00f0ff"
+run_grep_checks "checks/neon_green" "Neon green" "00ff88"
+
+section "Theme principles:"
+run_grep_checks "checks/cyber_deck_tagline" "'CYBER-DECK' tagline" "CYBER-DECK ·"
+run_grep_checks "checks/local_first" "'LOCAL-FIRST' principle" "LOCAL-FIRST ·"
+run_grep_checks "checks/no_cloud" "'NO CLOUD' principle" "NO CLOUD ·"
+run_grep_checks "checks/no_telemetry" "'NO TELEMETRY' principle" "NO TELEMETRY"
 
 section "Link checks:"
 validate_links
@@ -266,9 +384,15 @@ validate_links
 echo ""
 
 if [ "$ALL_PASS" = true ]; then
+    if [ "$JSON_MODE" -eq 1 ]; then
+        output_json
+    fi
     section "All checks passed"
     exit 0
 else
+    if [ "$JSON_MODE" -eq 1 ]; then
+        output_json
+    fi
     section "Validation failed"
     exit 1
 fi
