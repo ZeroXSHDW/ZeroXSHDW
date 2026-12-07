@@ -163,21 +163,21 @@ describe('HttpHeadersConfig', () => {
 
 describe('HttpClient', () => {
   describe('constructor', () => {
-    it('creates client with base URL only', () => {
+    it('creates client with base URL only', async () => {
       const client = new HttpClient({ baseUrl: 'https://api.example.com' });
-      const request = client['prepareRequest'].call({
+      const request = await client['prepareRequest'].call({
         baseUrl: 'https://api.example.com',
         defaultHeaders: {}
       }, 'GET', '/test');
       expect(request.url).toBe('https://api.example.com/test');
     });
 
-    it('creates client with default headers', () => {
+    it('creates client with default headers', async () => {
       const client = new HttpClient({
         baseUrl: 'https://api.example.com',
         headers: { 'X-API-Key': 'test-key' }
       });
-      const request = client['prepareRequest'].call({
+      const request = await client['prepareRequest'].call({
         baseUrl: 'https://api.example.com',
         defaultHeaders: { 'X-API-Key': 'test-key' }
       }, 'GET', '/test');
