@@ -10,10 +10,12 @@
 # 3. Required principles (CYBER-DECK, LOCAL-FIRST, NO CLOUD, NO TELEMETRY)
 # 4. Markdown link integrity using markdown-link-check
 #
-# Usage: ./validate-readme.sh [--help] [--json] [--timeout SECONDS]
+# Usage: ./validate-readme.sh [--help] [--json] [--timeout SECONDS] [--theme PRESET] [--config FILE]
 #   --help      Show this help message and exit
 #   --json      Output results as machine-readable JSON
 #   --timeout   Override the LINK_CHECK_TIMEOUT (default: 180)
+#   --theme     Select theme preset: dark, light, high-contrast, custom (default: dark)
+#   --config    Path to config file (.zeroxshdw.yml or .zeroxshdw.json) for custom theme
 # Exit codes: 0 = all checks passed, 1 = one or more checks failed
 #
 # ZeroDevLLC · cyber-deck · local-first · no cloud · no telemetry
@@ -28,6 +30,8 @@ parse_args() {
     HELP_MODE=0
     JSON_MODE=0
     TIMEOUT_OVERRIDE=""
+    THEME_PRESET="dark"
+    CONFIG_FILE=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --help|-h)
@@ -42,6 +46,14 @@ parse_args() {
                 TIMEOUT_OVERRIDE="$2"
                 shift 2
                 ;;
+            --theme)
+                THEME_PRESET="$2"
+                shift 2
+                ;;
+            --config)
+                CONFIG_FILE="$2"
+                shift 2
+                ;;
             *)
                 echo "❌ Unknown argument: $1" >&2
                 exit 1
@@ -54,12 +66,14 @@ show_help() {
     cat <<'EOF'
 ZeroDevLLC README Validation Script
 
-Usage: ./validate-readme.sh [--help] [--json] [--timeout SECONDS]
+Usage: ./validate-readme.sh [--help] [--json] [--timeout SECONDS] [--theme PRESET] [--config FILE]
 
 Options:
   --help       Show this help message and exit
   --json       Output results as machine-readable JSON
   --timeout    Override the LINK_CHECK_TIMEOUT (default: 180)
+  --theme      Select theme preset: dark, light, high-contrast, custom (default: dark)
+  --config     Path to config file (.zeroxshdw.yml or .zeroxshdw.json) for custom theme
 
 This script checks:
   1. README.md file presence
@@ -135,9 +149,149 @@ PRINCIPLES=(
     "NO TELEMETRY" "'NO TELEMETRY' principle"
 )
 
+# Theme color presets: THEME-NAME:BG-PATTERN:BG-DESCRIPTION:CYAN-PATTERN:CYAN-DESCRIPTION:GREEN-PATTERN:GREEN-DESCRIPTION
+# The first preset (dark) is the default cyber-deck theme.
+# Additional presets: light, high-contrast can be added here.
+THEME_PRESETS=(
+    "dark:050a08:Dark background (#050a08):00f0ff:Neon cyan (#00f0ff):00ff88:Neon green (#00ff88)"
+    "light:ffffff:White background (#ffffff):0066cc:Blue accent (#0066cc):009933:Green accent (#009933)"
+    "high-contrast:000000:Black background (#000000):ffff00:Yellow accent (#ffff00):00ff00:Bright green (#00ff00)"
+)
+
 # A broken-link report line: ✖ followed by a URL. Matches both the real
 # markdown-link-check format "[✖] URL" and the test-suite stub format "✖ URL".
 readonly BROKEN_LINK_PATTERN='✖.*https?://'
+
+# Resolve theme colors and patterns based on THEME_PRESET and optional CONFIG_FILE.
+# Outputs: THEME_NAME, BG_PATTERN, BG_DESC, CYAN_PATTERN, CYAN_DESC, GREEN_PATTERN, GREEN_DESC
+resolve_theme() {
+    local theme="$1"
+    local config_file="$2"
+    local preset_idx=0
+    local num_presets="${#THEME_PRESETS[@]}"
+
+    # Try to find theme in presets
+    local found=0
+    for ((i=0; i<num_presets; i++)); do
+        local preset="${THEME_PRESETS[$i]}"
+        local preset_name="${preset%%:*}"
+        if [ "$preset_name" = "$theme" ]; then
+            found=1
+            preset_idx=$i
+            break
+        fi
+    done
+
+    # If not found in presets and we have a config file, try to load from config
+    if [ "$found" -eq 0 ] && [ -n "$config_file" ] && [ -f "$config_file" ]; then
+        # Try to parse YAML config
+        if command -v python3 &> /dev/null; then
+            local config_result
+            config_result="$(python3 -c "
+import sys, yaml
+try:
+    with open('$config_file') as f:
+        cfg = yaml.safe_load(f)
+    if cfg and 'colors' in cfg:
+        for c in cfg['colors']:
+            print(f\"{c['pattern']}:{c.get('description','')}\")
+    if cfg and 'principles' in cfg:
+        for p in cfg['principles']:
+            print(f\"{p['pattern']}:{p.get('description','')}\")
+except Exception as e:
+    print(f'ERROR: {e}', file=sys.stderr)
+" 2>&1 || true)"
+            # If config loaded successfully, extract colors and principles
+            if echo "$config_result" | grep -q "^ERROR:"; then
+                echo "❌ Invalid config file: $(echo "$config_result" | sed 's/^ERROR: //')" >&2
+                exit 1
+            fi
+        else
+            echo "❌ python3 required for config file support, install PyYAML or use preset theme" >&2
+            exit 1
+        fi
+    fi
+
+    # Extract colors from the selected preset
+    local preset="${THEME_PRESETS[$preset_idx]}"
+    local preset_name="${preset%%:*}"
+    # BG: pattern and description are colon-separated, but description may contain ()
+    # Format: name:pattern:desc:cyan_pattern:cyan_desc:green_pattern:green_desc
+    # But descriptions may contain colons in parens, so let's handle carefully
+
+    # Split on : but only first 6 colons (7 fields total)
+    local IFS=':'
+    read -ra fields <<< "$preset"
+    # fields[0] = name, fields[1] = bg_pattern, fields[2] = bg_description, fields[3] = cyan_pattern, fields[4] = cyan_description, fields[5] = green_pattern, fields[6] = green_description
+    local bg_pattern="${fields[1]}"
+    local bg_description="${fields[2]}"
+    local cyan_pattern="${fields[3]}"
+    local cyan_description="${fields[4]}"
+    local green_pattern="${fields[5]}"
+    local green_description="${fields[6]}"
+
+    # If config file provided, override colors from config
+    if [ -n "$config_file" ] && [ -f "$config_file" ]; then
+        # Try to extract colors from python config output
+        if command -v python3 &> /dev/null; then
+            local cfg_bg c_bg c_cyan c_green
+            cfg_bg="$(python3 -c "
+import yaml
+try:
+    with open('$config_file') as f:
+        cfg = yaml.safe_load(f)
+    if cfg and 'colors' in cfg:
+        for c in cfg['colors']:
+            if c.get('purpose') == 'background':
+                print(c['pattern'])
+except: pass
+" 2>/dev/null || echo "")"
+            cfg_cyan="$(python3 -c "
+import yaml
+try:
+    with open('$config_file') as f:
+        cfg = yaml.safe_load(f)
+    if cfg and 'colors' in cfg:
+        for c in cfg['colors']:
+            if c.get('purpose') == 'cyan':
+                print(c['pattern'])
+except: pass
+" 2>/dev/null || echo "")"
+            cfg_green="$(python3 -c "
+import yaml
+try:
+    with open('$config_file') as f:
+        cfg = yaml.safe_load(f)
+    if cfg and 'colors' in cfg:
+        for c in cfg['colors']:
+            if c.get('purpose') == 'green':
+                print(c['pattern'])
+except: pass
+" 2>/dev/null || echo "")"
+
+            if [ -n "$cfg_bg" ]; then bg_pattern="$cfg_bg"; fi
+            if [ -n "$cfg_cyan" ]; then cyan_pattern="$cfg_cyan"; fi
+            if [ -n "$cfg_green" ]; then green_pattern="$cfg_green"; fi
+        fi
+    fi
+
+    # Print results
+    echo "$preset_name:$bg_pattern:$bg_description:$cyan_pattern:$cyan_description:$green_pattern:$green_description"
+}
+
+# =============================================================================
+# Configuration (after theme resolution)
+# =============================================================================
+
+# Resolve theme
+THEME_INFO="$(resolve_theme "$THEME_PRESET" "$CONFIG_FILE")"
+THEME_NAME="$(echo "$THEME_INFO" | cut -d: -f1)"
+THEME_BG_PATTERN="$(echo "$THEME_INFO" | cut -d: -f2)"
+THEME_BG_DESC="$(echo "$THEME_INFO" | cut -d: -f3)"
+THEME_CYAN_PATTERN="$(echo "$THEME_INFO" | cut -d: -f4)"
+THEME_CYAN_DESC="$(echo "$THEME_INFO" | cut -d: -f5)"
+THEME_GREEN_PATTERN="$(echo "$THEME_INFO" | cut -d: -f6)"
+THEME_GREEN_DESC="$(echo "$THEME_INFO" | cut -d: -f7)"
 
 # Exit with a clear error unless VALUE is a non-negative integer.
 # LABEL names the setting in the message (e.g. "LINK_CHECK_TIMEOUT", "--timeout").
@@ -368,9 +522,9 @@ if [ "$JSON_MODE" -eq 0 ]; then
 fi
 
 section "Theme checks:"
-run_grep_checks "checks/dark_background" "Dark background" "050a08"
-run_grep_checks "checks/neon_cyan" "Neon cyan" "00f0ff"
-run_grep_checks "checks/neon_green" "Neon green" "00ff88"
+run_grep_checks "checks/dark_background" "Dark background" "$THEME_BG_PATTERN"
+run_grep_checks "checks/neon_cyan" "Neon cyan" "$THEME_CYAN_PATTERN"
+run_grep_checks "checks/neon_green" "Neon green" "$THEME_GREEN_PATTERN"
 
 section "Theme principles:"
 run_grep_checks "checks/cyber_deck_tagline" "'CYBER-DECK' tagline" "CYBER-DECK ·"
