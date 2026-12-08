@@ -333,6 +333,10 @@
       "agent": "security-reviewer",
       "subtask": true
     },
+    "security-scan": {
+      "description": "Run automated security scan checks",
+      "template": "{file:commands/security-scan.md}\n\n$ARGUMENTS"
+    },
     "build-fix": {
       "description": "Fix build and TypeScript errors with minimal changes",
       "template": "{file:commands/build-fix.md}\n\n$ARGUMENTS",
