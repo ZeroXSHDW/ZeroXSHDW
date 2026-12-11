@@ -84,9 +84,9 @@
       "prompt": "{file:prompts/agents/build-error-resolver.txt}",
       "tools": {
         "read": true,
+        "bash": true,
         "write": true,
-        "edit": true,
-        "bash": true
+        "edit": true
       }
     },
     "e2e-runner": {
@@ -95,9 +95,9 @@
       "prompt": "{file:prompts/agents/e2e-runner.txt}",
       "tools": {
         "read": true,
+        "bash": true,
         "write": true,
-        "edit": true,
-        "bash": true
+        "edit": true
       }
     },
     "doc-updater": {
@@ -106,9 +106,9 @@
       "prompt": "{file:prompts/agents/doc-updater.txt}",
       "tools": {
         "read": true,
+        "bash": true,
         "write": true,
-        "edit": true,
-        "bash": true
+        "edit": true
       }
     },
     "refactor-cleaner": {
@@ -117,9 +117,9 @@
       "prompt": "{file:prompts/agents/refactor-cleaner.txt}",
       "tools": {
         "read": true,
+        "bash": true,
         "write": true,
-        "edit": true,
-        "bash": true
+        "edit": true
       }
     },
     "go-reviewer": {
@@ -139,9 +139,9 @@
       "prompt": "{file:prompts/agents/go-build-resolver.txt}",
       "tools": {
         "read": true,
+        "bash": true,
         "write": true,
-        "edit": true,
-        "bash": true
+        "edit": true
       }
     },
     "database-reviewer": {
@@ -150,9 +150,9 @@
       "prompt": "{file:prompts/agents/database-reviewer.txt}",
       "tools": {
         "read": true,
+        "bash": true,
         "write": true,
-        "edit": true,
-        "bash": true
+        "edit": true
       }
     },
     "cpp-reviewer": {
@@ -197,6 +197,14 @@
         "bash": true,
         "edit": true
       }
+    }
+  },
+  "commands": {
+    "test-coverage": {
+      "description": "Analyze test coverage",
+      "template": "{file:./commands/test-coverage.md}\n\n$ARGUMENTS",
+      "agent": "tdd-guide",
+      "subtask": true
     }
   }
 }
