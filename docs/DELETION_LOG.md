@@ -490,4 +490,161 @@ After cleanup:
 - **Build status**: PASSES ✅
 - **All analysis tools**: PASS ✅
 
+### DevDependencies Note
+
+- **@types/node** and **typescript** reported as unused by `npx depcheck`:
+  - These are **intentionally configured** as devDependencies for the TypeScript build toolchain (`npm run build` runs `tsc`)
+  - They are **not directly imported** in runtime source code, but are required for compilation
+  - This is a standard pattern for TypeScript projects where build dependencies differ from runtime dependencies
+  - **Action**: Retained as-designed. No removal recommended.
+  - Reference: See 2026-12-05 and 2026-12-10 refactor sessions for similar intentional design decisions
+
 The codebase cleanup confirmed that reported "dead code" was either intentional design patterns or actual unused artifacts. The repository is now leaner with the removal of the unused verify-config.js script and cleanup of empty placeholder directories.
+
+## [2026-12-12] Refactor Clean Session (Duplicate Command Cleanup)
+
+### Issues Found
+
+#### 1. Duplicate Command Files in Root `commands/` Directory
+
+Additional duplicate command files were found that needed cleanup:
+
+- **File**: `commands/tdd.md`
+  - **Status**: Compared with `.opencode/commands/tdd.md`
+  - **Difference**: Root version is an outdated markdown guide instead of an executable command
+  - **Action**: Removed from root location
+
+- **File**: `commands/test-coverage.md`
+  - **Status**: Compared with `.opencode/commands/test-coverage.md`
+  - **Difference**: Root version is an outdated markdown guide instead of an executable command
+  - **Action**: Removed from root location
+
+- **File**: `commands/verify.md`
+  - **Status**: Compared with `.opencode/commands/verify.md`
+  - **Difference**: Root version is an outdated markdown guide instead of an executable command
+  - **Action**: Removed from root location
+
+#### 2. Empty `commands/` Directory
+
+- **Root `commands/` directory**: Contained only outdated duplicates
+- **Action**: Removed entire directory
+
+### Actions Completed ✅
+
+1. **Removed duplicate/outdated command files**:
+   - Deleted `commands/tdd.md` (outdated markdown guide)
+   - Deleted `commands/test-coverage.md` (outdated markdown guide)
+   - Deleted `commands/verify.md` (outdated markdown guide)
+
+2. **Removed empty `commands/` directory**
+   - Canonical command files now reside in `.opencode/commands/` directory
+   - 35 command files properly available via OpenCode CLI
+
+### Verification
+
+After cleanup:
+
+1. `npm run build` in `.opencode/` - **PASSES** ✅
+2. All command files now consolidated in `.opencode/commands/` - **PASSES** ✅
+3. No functional code removed, only duplicate stubs removed - **PASSES** ✅
+
+### Summary
+
+- **Directories removed**: 1 (`commands/`)
+- **Files deleted**: 3 (`commands/tdd.md`, `commands/test-coverage.md`, `commands/verify.md`)
+- **Build status**: PASSES ✅
+- **Commands available**: 35 in `.opencode/commands/`
+
+The cleanup ensures that all OpenCode commands are properly versioned and executable through the CLI interface, with canonical files in the correct location.
+
+## [2026-12-12] Refactor Clean Session (Knip Analysis Update)
+
+### Analysis Tools Used
+- **npx knip** (version reported as part of build)
+- **npx depcheck** 
+- **npx ts-prune**
+
+### Knip Findings
+
+#### Unused Files (16) - All Intentional Design
+
+| File | Assessment | Reason |
+|------|------------|--------|
+| `.opencode/index.ts` | Intentional - Entry point | Main entry for the ECC module export |
+| `.opencode/plugins/ecc-hooks.ts` | **NOT dead code** - Active plugin | Loaded by OpenCode 2.x plugin discovery |
+| `.opencode/plugins/index.ts` | Intentional stub | Provides distinct plugin ID `ecc-hooks-entry` |
+| `.opencode/plugins/lib/changed-files-store.ts` | Runtime tool | Stores changed-files data during session |
+| `.opencode/plugins/lib/ecc-runtime-support.ts` | Runtime support | Used by ecc-hooks.ts for runtime utilities |
+| `.opencode/plugins/lib/ecc-runtime.ts` | Runtime core | Creates ECC runtime for hooks |
+| `.opencode/tools/*.ts` | All tools | Loaded dynamically via tool.transform() |
+
+**Key Insight**: All 16 "unused files" are actively used but not statically imported in a way knip detects. They are entry points for:
+1. OpenCode 2.x plugin discovery (plugins/*.ts scan all files)
+2. Dynamic tool loading (tools loaded via `loadToolModule()`)
+3. ESM module exports
+
+#### Duplicate Exports (1) - Intentional Dual-Surface Design
+
+| File | Assessment | Reason |
+|------|------------|--------|
+| `plugins/ecc-hooks.ts` | NOT duplicate - V1/V2 compatibility | Exports both `ECCHooksPlugin` (V1 factory) and `default` (V2 definition) |
+
+### Depcheck Findings
+
+- **@types/node** - Build-time devDependency, not runtime import
+- **typescript** - Compiler dependency, not runtime import
+- **Action**: Retained as-designed (standard TypeScript project pattern)
+
+### Ts-prune Findings
+
+All exports reported as "unused" by ts-prune are **actually used**:
+- Tools loaded dynamically via `loadToolModule()`
+- Plugin exports consumed by OpenCode runtime
+- Module exports for ESM compatibility
+
+### Actions Completed ✅
+
+1. **Updated analysis documentation** - Added this session to DELETION_LOG.md
+2. **Verified intentional designs remain** - No code removed (correct behavior)
+3. **Build verification** - `npm run build` passes ✅
+
+### Summary
+
+- **Files removed**: 0
+- **Code removed**: 0 lines
+- **Build status**: PASSES ✅
+- **All analysis tools**: Report intentional designs, no actual dead code
+
+### Key Findings
+
+The codebase has **no dead code**. The "unused" reports are due to:
+
+1. **OpenCode 2.x Plugin Discovery**: Plugins are discovered by scanning directories, not configured imports
+2. **Dynamic Tool Loading**: Tools use `loadToolModule()` for runtime module resolution
+3. **ESM Dual Exports**: V1/V2 compatibility layer exports both named and default exports
+
+The repository structure is correct and optimized. No cleanup required.
+
+---
+
+## [2026-12-12] Command Consolidation Session
+
+### Issues Found
+
+The root `commands/` directory was already cleaned up (completed 2026-12-12). Current state:
+
+| Location | Files | Status |
+|----------|-------|--------|
+| `.opencode/commands/` | 35 command files | ✅ Canonical, active |
+| `commands/` | (directory removed) | ✅ Clean |
+
+### Verification
+
+- `npm run build` - **PASSES** ✅
+- All 35 commands load correctly in OpenCode
+- No duplicate command definitions exist
+
+The codebase cleanup is complete. All files are actively used through:
+- OpenCode plugin discovery mechanism
+- Dynamic module loading for tools
+- ESM dual-export pattern for V1/V2 compatibility

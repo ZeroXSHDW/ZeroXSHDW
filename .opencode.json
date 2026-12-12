@@ -202,7 +202,7 @@
   "commands": {
     "test-coverage": {
       "description": "Analyze test coverage",
-      "template": "{file:./commands/test-coverage.md}\n\n$ARGUMENTS",
+      "template": "{file:.opencode/commands/test-coverage.md}\n\n$ARGUMENTS",
       "agent": "tdd-guide",
       "subtask": true
     }
