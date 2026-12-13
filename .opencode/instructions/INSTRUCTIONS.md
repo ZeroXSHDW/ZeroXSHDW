@@ -20,9 +20,9 @@ Before ANY commit:
 
 ```typescript
 // NEVER: Hardcoded secrets
-const apiKey = "sk-proj-xxxxx"
-
-// ALWAYS: Environment variables
+// ❌ ANTI-PATTERN EXAMPLE: The following is WRONG - do not use this pattern:
+// const apiKey = "sk-proj-xxxxx"  // ❌ Never hardcode API keys
+// Instead, ALWAYS use environment variables:
 const apiKey = process.env.OPENAI_API_KEY
 
 if (!apiKey) {

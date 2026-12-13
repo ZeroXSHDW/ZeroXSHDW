@@ -147,7 +147,13 @@ git commit -m "Add database config template"
 
 ```javascript
 // WRONG - will be caught by security scan
-const API_KEY = "sk-proj-1234567890abcdef";
+// ❌ ANTI-PATTERN EXAMPLE: Never hardcode API keys
+// const API_KEY = "sk-proj-1234567890abcdef";  // ❌ Never do this
+// Instead, ALWAYS use environment variables:
+const API_KEY = process.env.OPENAI_API_KEY;
+if (!API_KEY) {
+  throw new Error("OPENAI_API_KEY not configured. Set it in your environment.");
+}
 ```
 
 ### ✅ Do: Use environment variables

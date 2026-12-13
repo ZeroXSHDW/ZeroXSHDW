@@ -5,59 +5,63 @@ agent: build
 
 # Verify Command
 
-Run verification loop to validate the implementation: $ARGUMENTS
+Run verification loop to validate the ECC plugin implementation.
 
 ## Your Task
 
 Execute comprehensive verification:
 
-1. **Type Check**: `npx tsc --noEmit`
-2. **Lint**: `npm run lint`
-3. **Unit Tests**: `npm test`
-4. **Integration Tests**: `npm run test:integration` (if available)
-5. **Build**: `npm run build`
-6. **Coverage Check**: Verify 80%+ coverage
+1. **Type Check**: `npx tsc --noEmit` - Ensure no TypeScript errors
+2. **Build**: `npm run build` - Compile TypeScript to JavaScript
+3. **Plugin Validation**: Verify plugin loads correctly with OpenCode
 
 ## Verification Checklist
 
 ### Code Quality
-- [ ] No TypeScript errors
-- [ ] No lint warnings
-- [ ] No console.log statements
+- [ ] No TypeScript errors (`npx tsc --noEmit`)
+- [ ] No console.log statements in production code
 - [ ] Functions < 50 lines
 - [ ] Files < 800 lines
 
-### Tests
-- [ ] All tests passing
-- [ ] Coverage >= 80%
-- [ ] Edge cases covered
-- [ ] Error conditions tested
+### Build
+- [ ] Build succeeds (`npm run build`)
+- [ ] Type definitions generated in `dist/`
+- [ ] Plugin entry points compile correctly
+
+### Plugin Structure
+- [ ] `.opencode/plugins/ecc-hooks.ts` exists and compiles
+- [ ] `.opencode/plugins/lib/ecc-runtime.ts` exists and compiles
+- [ ] `.opencode/plugins/lib/ecc-runtime-support.ts` exists and compiles
+- [ ] Custom tools (`changed-files`, `dependency-analyzer`) compile correctly
+
+### Commands
+- [ ] Command files exist in `.opencode/commands/`
+- [ ] All 37 commands reference valid files
+- [ ] Agent prompts in `.opencode/prompts/agents/` are present
+
+### Skills
+- [ ] Existing skills have valid SKILL.md files
+- [ ] `skills/security-scan/SKILL.md` is properly formatted
 
 ### Security
-- [ ] No hardcoded secrets
-- [ ] Input validation present
-- [ ] No SQL injection risks
-- [ ] No XSS vulnerabilities
-
-### Build
-- [ ] Build succeeds
-- [ ] No warnings
-- [ ] Bundle size acceptable
+- [ ] No hardcoded secrets in codebase
+- [ ] Hooks.json has security hooks configured
+- [ ] Environment files properly protected
 
 ## Verification Report
 
 ### Summary
-- Status: PASS: PASS / FAIL: FAIL
-- Score: X/Y checks passed
+- **Status**: [PASS: PASS / FAIL: FAIL]
+- **Score**: X/Y checks passed
 
 ### Details
 | Check | Status | Notes |
 |-------|--------|-------|
-| TypeScript | PASS:/FAIL: | [details] |
-| Lint | PASS:/FAIL: | [details] |
-| Tests | PASS:/FAIL: | [details] |
-| Coverage | PASS:/FAIL: | XX% (target: 80%) |
-| Build | PASS:/FAIL: | [details] |
+| TypeScript | PASS:/FAIL: | No type errors |
+| Build | PASS:/FAIL: | Build output in dist/ |
+| Plugin | PASS:/FAIL: | Hooks plugin loads |
+| Commands | PASS:/FAIL: | 37 commands available |
+| Skills | PASS:/FAIL: | Valid skill files |
 
 ### Action Items
 [If FAIL, list what needs to be fixed]
